@@ -1,4 +1,4 @@
-> built 2026-11-24 05:58 UTC from fc2c274 (master) · aix 0.0.68. Details: build_info.json
+> built 2026-12-01 05:36 UTC from 535c61b (master) · aix 0.0.69. Details: build_info.json
 
 # index.html.md
 
@@ -5931,7 +5931,7 @@ sit above this and are applied elsewhere.
 * **Returns:**
   A fully resolved [`AixConfig`](_autosummary/aix.html.md#aix.AixConfig).
 
-### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, \*\*chat_kwargs)
+### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -5986,6 +5986,13 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
+  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (default: the historical behaviour, for callers
+    that pass one shared kwargs dict to several prompt functions), `"warn"`
+    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
+    the advertised signature would). A placeholder written where braces are
+    literal (inside a `` fence) is not a field, so a value passed for it is
+    dropped without a word under ``"ignore"`; `"raise"` catches that.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
@@ -7042,7 +7049,7 @@ True
 ... )
 ```
 
-### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, \*\*chat_kwargs)
+### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -7097,6 +7104,13 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
+  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (default: the historical behaviour, for callers
+    that pass one shared kwargs dict to several prompt functions), `"warn"`
+    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
+    the advertised signature would). A placeholder written where braces are
+    literal (inside a `` fence) is not a field, so a value passed for it is
+    dropped without a word under ``"ignore"`; `"raise"` catches that.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
@@ -8338,18 +8352,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-11-24 05:58 UTC** from commit <a href="https://github.com/addaix/aix/commit/fc2c27477fae1acc685f147347c32a64fe8433da"><code>fc2c274</code></a> on branch <code>master</code>, for **aix 0.0.68** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 05:36 UTC** from commit <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b</code></a> on branch <code>master</code>, for **aix 0.0.69** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.68) is behind the latest release on PyPI (0.0.69): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.69) is behind the latest release on PyPI (0.0.70): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/fc2c27477fae1acc685f147347c32a64fe8433da"><code>fc2c27477fae1acc685f147347c32a64fe8433da</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8360,9 +8374,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/45336709946">45336709946</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46583859417">46583859417</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>fc2c27477fae1acc685f147347c32a64fe8433da</code> (in the history of the built commit) |
+| Event commit | <code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8387,13 +8401,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.69/">0.0.69</a>, newer than the documented version (0.0.68).
+Latest release: <a href="https://pypi.org/project/aix/0.0.70/">0.0.70</a>, newer than the documented version (0.0.69).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout fc2c27477fae1acc685f147347c32a64fe8433da
+git checkout 535c61b4768bf5d83d5a972ddbb574e3e9a0f24d
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

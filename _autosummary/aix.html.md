@@ -2508,7 +2508,7 @@ sit above this and are applied elsewhere.
 * **Returns:**
   A fully resolved [`AixConfig`](#aix.AixConfig).
 
-### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, \*\*chat_kwargs)
+### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -2563,6 +2563,13 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
+  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (default: the historical behaviour, for callers
+    that pass one shared kwargs dict to several prompt functions), `"warn"`
+    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
+    the advertised signature would). A placeholder written where braces are
+    literal (inside a `` fence) is not a field, so a value passed for it is
+    dropped without a word under ``"ignore"`; `"raise"` catches that.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
