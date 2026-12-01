@@ -32,6 +32,7 @@ import re
 import json
 import keyword
 import string as _string
+import warnings
 from collections.abc import Callable
 from typing import Union, Any, Literal, get_type_hints
 from functools import wraps
@@ -314,6 +315,9 @@ def _parse_structured_output(response_text: str, schema: dict) -> Any:
         ) from e
 
 
+_EXTRA_FIELDS_MODES = ("ignore", "warn", "raise")
+
+
 def prompt_func(
     template: str,
     *,
@@ -323,6 +327,7 @@ def prompt_func(
     model: str = None,
     temperature: float = None,
     name: str = None,
+    extra_fields: Literal["ignore", "warn", "raise"] = "ignore",
     **chat_kwargs,
 ) -> Callable:
     """Create a callable function from a prompt template.
@@ -374,6 +379,13 @@ def prompt_func(
         temperature: Temperature for generation
         name: Optional ``__name__`` for the generated function (for tracing /
             identity). Defaults to ``"prompt_based_function"``.
+        extra_fields: What the generated function does with a keyword that is not a
+            template field: ``"ignore"`` (default: the historical behaviour, for callers
+            that pass one shared kwargs dict to several prompt functions), ``"warn"``
+            (a ``UserWarning``) or ``"raise"`` (a ``TypeError``, as a plain function with
+            the advertised signature would). A placeholder written where braces are
+            literal (inside a ``` fence) is not a field, so a value passed for it is
+            dropped without a word under ``"ignore"``; ``"raise"`` catches that.
         **chat_kwargs: Additional parameters passed to chat()
 
     Returns:
@@ -421,10 +433,32 @@ def prompt_func(
     # templates are unchanged, so existing callers behave identically.
     if output_schema is not None and response_schema is not None:
         raise ValueError("Pass output_schema or response_schema, not both.")
+    if extra_fields not in _EXTRA_FIELDS_MODES:
+        raise ValueError(
+            f"extra_fields must be one of {_EXTRA_FIELDS_MODES}, got {extra_fields!r}"
+        )
     format_ready, param_names, template_defaults = _prepare_template(template)
 
     # Build the actual function
     def generated_function(**kwargs):
+        extra = (
+            [key for key in kwargs if key not in param_names]
+            if extra_fields != "ignore"
+            else []
+        )
+        if extra:
+            message = (
+                f"Unexpected keyword(s) {extra}: not fields of the template "
+                f"(fields: {param_names})."
+            )
+            if "```" in template or "{{" in template:
+                message += (
+                    " A placeholder inside a ``` fence, or written {{like this}}, "
+                    "is literal text, not a field."
+                )
+            if extra_fields == "raise":
+                raise TypeError(message)
+            warnings.warn(message, UserWarning, stacklevel=2)
         # Apply template defaults, then require a value for every field.
         values = {**template_defaults, **kwargs}
         missing = [param for param in param_names if param not in values]
@@ -511,6 +545,7 @@ def prompt_func(
     generated_function.template = template
     generated_function.output_schema = output_schema
     generated_function.response_schema = response_schema
+    generated_function.extra_fields = extra_fields
     generated_function.egress = egress
     generated_function.param_names = param_names
 
