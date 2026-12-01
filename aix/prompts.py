@@ -28,6 +28,7 @@ Examples:
     'Python generally has better...'
 """
 
+import os
 import re
 import json
 import keyword
@@ -316,6 +317,47 @@ def _parse_structured_output(response_text: str, schema: dict) -> Any:
 
 
 _EXTRA_FIELDS_MODES = ("ignore", "warn", "raise")
+#: Set to ``warn`` or ``raise`` to change what every ``prompt_func`` that does not say
+#: (``extra_fields=None``) does with a keyword that is not a template field: once for a
+#: process, a CI run or a test suite.
+_EXTRA_FIELDS_ENVVAR = "AIX_PROMPT_EXTRA_FIELDS"
+
+
+class ExtraFieldsWarning(UserWarning):
+    """A generated prompt function was called with a keyword that is not a template field (``extra_fields="warn"``)."""
+
+
+def _extra_field_hints(extra, template: str, param_names) -> str:
+    """For each unexpected keyword, why it is probably not a field: written in a fence, written ``{{like this}}``, or a typo of a field.
+
+    >>> _extra_field_hints(["out"], "Do {a}\\n```\\n{out}\\n```", ["a"])
+    " 'out' is written inside a ``` fence, where braces are literal text: it is not a field."
+    >>> _extra_field_hints(["lit"], "{{lit}} {a}", ["a"])
+    " 'lit' is written {{like this}}, which is literal text: it is not a field."
+    >>> _extra_field_hints(["tsk"], "Do {task}", ["task"])
+    " ('tsk': did you mean 'task'?)"
+    """
+    import difflib
+
+    fenced = {
+        name
+        for region in DFLT_IGNORE_PATTERN.findall(template)
+        for name in re.findall(r"\{(\w+)", region)
+    }
+    escaped = set(re.findall(r"\{\{(\w+)", DFLT_IGNORE_PATTERN.sub("", template)))
+    hints = []
+    for key in extra:
+        if key in fenced:
+            hints.append(
+                f" '{key}' is written inside a ``` fence, where braces are literal text: it is not a field."
+            )
+        elif key in escaped:
+            hints.append(
+                f" '{key}' is written {{{{like this}}}}, which is literal text: it is not a field."
+            )
+        elif close := difflib.get_close_matches(key, list(param_names), n=1):
+            hints.append(f" ('{key}': did you mean '{close[0]}'?)")
+    return "".join(hints)
 
 
 def prompt_func(
@@ -327,7 +369,7 @@ def prompt_func(
     model: str = None,
     temperature: float = None,
     name: str = None,
-    extra_fields: Literal["ignore", "warn", "raise"] = "ignore",
+    extra_fields: Literal["ignore", "warn", "raise"] | None = None,
     **chat_kwargs,
 ) -> Callable:
     """Create a callable function from a prompt template.
@@ -355,6 +397,15 @@ def prompt_func(
     >>> str(signature(prompt_func("{a} {b:x}")))
     "(*, a: str, b: str = 'x')"
 
+    A keyword that is not a field is dropped without a word by default; ``extra_fields``
+    makes it an error (or a warning), naming the likely cause:
+
+    >>> strict = prompt_func("Do {task}", extra_fields="raise")
+    >>> strict(tsk="x")
+    Traceback (most recent call last):
+    ...
+    TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)
+
     Args:
         template: Prompt template with {var} placeholders for parameters
         output_schema: Optional schema for structured output. Can be:
@@ -380,12 +431,15 @@ def prompt_func(
         name: Optional ``__name__`` for the generated function (for tracing /
             identity). Defaults to ``"prompt_based_function"``.
         extra_fields: What the generated function does with a keyword that is not a
-            template field: ``"ignore"`` (default: the historical behaviour, for callers
-            that pass one shared kwargs dict to several prompt functions), ``"warn"``
-            (a ``UserWarning``) or ``"raise"`` (a ``TypeError``, as a plain function with
-            the advertised signature would). A placeholder written where braces are
-            literal (inside a ``` fence) is not a field, so a value passed for it is
-            dropped without a word under ``"ignore"``; ``"raise"`` catches that.
+            template field: ``"ignore"`` (the historical behaviour, for callers that pass
+            one shared kwargs dict to several prompt functions), ``"warn"`` (an
+            :class:`ExtraFieldsWarning`) or ``"raise"`` (a ``TypeError``, as a plain
+            function with the advertised signature would). ``None`` (default) reads the
+            ``AIX_PROMPT_EXTRA_FIELDS`` environment variable, else ``"ignore"``: set it
+            once for a process, a CI run or a test suite. A placeholder written where
+            braces are literal (inside a ``` fence) is not a field, so a value passed
+            for it is dropped without a word under ``"ignore"``; ``"raise"`` catches that
+            and says which keyword is written there, or which field it may be a typo of.
         **chat_kwargs: Additional parameters passed to chat()
 
     Returns:
@@ -433,16 +487,19 @@ def prompt_func(
     # templates are unchanged, so existing callers behave identically.
     if output_schema is not None and response_schema is not None:
         raise ValueError("Pass output_schema or response_schema, not both.")
+    if extra_fields is None:  # not chosen here: the process-wide setting, else the historical one
+        extra_fields = os.environ.get(_EXTRA_FIELDS_ENVVAR, "ignore") or "ignore"
     if extra_fields not in _EXTRA_FIELDS_MODES:
         raise ValueError(
             f"extra_fields must be one of {_EXTRA_FIELDS_MODES}, got {extra_fields!r}"
         )
     format_ready, param_names, template_defaults = _prepare_template(template)
+    field_set = frozenset(param_names)  # once: a list is searched once per keyword per call
 
     # Build the actual function
     def generated_function(**kwargs):
         extra = (
-            [key for key in kwargs if key not in param_names]
+            [key for key in kwargs if key not in field_set]
             if extra_fields != "ignore"
             else []
         )
@@ -450,15 +507,10 @@ def prompt_func(
             message = (
                 f"Unexpected keyword(s) {extra}: not fields of the template "
                 f"(fields: {param_names})."
-            )
-            if "```" in template or "{{" in template:
-                message += (
-                    " A placeholder inside a ``` fence, or written {{like this}}, "
-                    "is literal text, not a field."
-                )
+            ) + _extra_field_hints(extra, template, param_names)
             if extra_fields == "raise":
                 raise TypeError(message)
-            warnings.warn(message, UserWarning, stacklevel=2)
+            warnings.warn(message, ExtraFieldsWarning, stacklevel=2)
         # Apply template defaults, then require a value for every field.
         values = {**template_defaults, **kwargs}
         missing = [param for param in param_names if param not in values]
