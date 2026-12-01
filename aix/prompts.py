@@ -441,13 +441,21 @@ def prompt_func(
 
     # Build the actual function
     def generated_function(**kwargs):
-        extra = [key for key in kwargs if key not in param_names]
-        if extra and extra_fields != "ignore":
+        extra = (
+            [key for key in kwargs if key not in param_names]
+            if extra_fields != "ignore"
+            else []
+        )
+        if extra:
             message = (
                 f"Unexpected keyword(s) {extra}: not fields of the template "
-                f"(fields: {param_names}). A placeholder inside a ``` fence is "
-                f"literal text, not a field."
+                f"(fields: {param_names})."
             )
+            if "```" in template or "{{" in template:
+                message += (
+                    " A placeholder inside a ``` fence, or written {{like this}}, "
+                    "is literal text, not a field."
+                )
             if extra_fields == "raise":
                 raise TypeError(message)
             warnings.warn(message, UserWarning, stacklevel=2)
