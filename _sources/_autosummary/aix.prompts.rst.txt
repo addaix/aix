@@ -25,4 +25,5 @@ aix.prompts
    .. autosummary::
    
       ConstraintViolation
+      ExtraFieldsWarning
    

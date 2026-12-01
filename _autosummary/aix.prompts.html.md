@@ -55,8 +55,9 @@ Multiple parameters:
 
 ### Exceptions
 
-| [`ConstraintViolation`](#aix.prompts.ConstraintViolation)(message, \*[, answer, ...])   | Raised when an LLM answer does not satisfy the requested constraint.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`ConstraintViolation`](#aix.prompts.ConstraintViolation)(message, \*[, answer, ...])   | Raised when an LLM answer does not satisfy the requested constraint.                                        |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`ExtraFieldsWarning`](#aix.prompts.ExtraFieldsWarning)                                | A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`). |
 
 ### *class* aix.prompts.CommonFuncs(model=None)
 
@@ -100,6 +101,12 @@ The constraint the value failed, verbatim as passed in.
 >>> isinstance(violation, ValueError)
 True
 ```
+
+### *exception* aix.prompts.ExtraFieldsWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`).
 
 ### *class* aix.prompts.PromptFuncs(model=None, \*\*default_kwargs)
 
@@ -254,7 +261,7 @@ True
 ... )
 ```
 
-### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
+### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -285,6 +292,17 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
+A keyword that is not a field is dropped without a word by default; `extra_fields`
+makes it an error (or a warning), naming the likely cause:
+
+```pycon
+>>> strict = prompt_func("Do {task}", extra_fields="raise")
+>>> strict(tsk="x")
+Traceback (most recent call last):
+...
+TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)
+```
+
 * **Parameters:**
   * **template** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Prompt template with {var} placeholders for parameters
   * **output_schema** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`type`](https://docs.python.org/3/builtins/functions.html#type)]) – Optional schema for structured output. Can be:
@@ -309,13 +327,16 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
-  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
-    template field: `"ignore"` (default: the historical behaviour, for callers
-    that pass one shared kwargs dict to several prompt functions), `"warn"`
-    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
-    the advertised signature would). A placeholder written where braces are
-    literal (inside a `` fence) is not a field, so a value passed for it is
-    dropped without a word under ``"ignore"`; `"raise"` catches that.
+  * **extra_fields** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (the historical behaviour, for callers that pass
+    one shared kwargs dict to several prompt functions), `"warn"` (an
+    [`ExtraFieldsWarning`](#aix.prompts.ExtraFieldsWarning)) or `"raise"` (a `TypeError`, as a plain
+    function with the advertised signature would). `None` (default) reads the
+    `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
+    once for a process, a CI run or a test suite. A placeholder written where
+    braces are literal (inside a `` fence) is not a field, so a value passed
+    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)

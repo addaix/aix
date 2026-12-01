@@ -88,6 +88,7 @@
       MissingCredentialError
       SamplingError
       SchemaValidationError
+      ExtraFieldsWarning
       ConstraintViolation
    
 .. rubric:: Modules

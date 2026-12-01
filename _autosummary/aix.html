@@ -564,7 +564,10 @@ provider-specific details and complexities.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#aix.SchemaValidationError" title="aix.SchemaValidationError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SchemaValidationError</span></code></a>(message, *[, text, detail])</p></td>
 <td><p>A reply was not JSON, or did not match the response schema.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#aix.ConstraintViolation" title="aix.ConstraintViolation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConstraintViolation</span></code></a>(message, *[, answer, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.ExtraFieldsWarning" title="aix.ExtraFieldsWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ExtraFieldsWarning</span></code></a></p></td>
+<td><p>A generated prompt function was called with a keyword that is not a template field (<code class="docutils literal notranslate"><span class="pre">extra_fields=&quot;warn&quot;</span></code>).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.ConstraintViolation" title="aix.ConstraintViolation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ConstraintViolation</span></code></a>(message, *[, answer, ...])</p></td>
 <td><p>Raised when an LLM answer does not satisfy the requested constraint.</p></td>
 </tr>
 </tbody>
@@ -1039,6 +1042,13 @@ that choice still did not validate after the repair retries.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="aix.ExtraFieldsWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">aix.</span></span><span class="sig-name descname"><span class="pre">ExtraFieldsWarning</span></span><a class="reference internal" href="../_modules/aix/prompts.html#ExtraFieldsWarning"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.ExtraFieldsWarning" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>A generated prompt function was called with a keyword that is not a template field (<code class="docutils literal notranslate"><span class="pre">extra_fields=&quot;warn&quot;</span></code>).</p>
 </dd></dl>
 
 <dl class="py class">
@@ -3451,7 +3461,7 @@ sit above this and are applied elsewhere.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="aix.prompt_func">
-<span class="sig-prename descclassname"><span class="pre">aix.</span></span><span class="sig-name descname"><span class="pre">prompt_func</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">response_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">egress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temperature</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'ignore'</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">chat_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/prompts.html#prompt_func"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.prompt_func" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">aix.</span></span><span class="sig-name descname"><span class="pre">prompt_func</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">template</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">response_schema</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">egress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">temperature</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">extra_fields</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">chat_kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/prompts.html#prompt_func"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.prompt_func" title="Link to this definition">¶</a></dt>
 <dd><p>Create a callable function from a prompt template.</p>
 <p>This is the main function for creating prompt-based functions. It automatically
 detects parameters from the template and creates a function with those parameters.</p>
@@ -3472,6 +3482,15 @@ exactly as before.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">inspect</span><span class="w"> </span><span class="kn">import</span> <span class="n">signature</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="nb">str</span><span class="p">(</span><span class="n">signature</span><span class="p">(</span><span class="n">prompt_func</span><span class="p">(</span><span class="s2">"</span><span class="si">{a}</span><span class="s2"> </span><span class="si">{b:x}</span><span class="s2">"</span><span class="p">)))</span>
 <span class="go">"(*, a: str, b: str = 'x')"</span>
+</pre></div>
+</div>
+<p>A keyword that is not a field is dropped without a word by default; <code class="docutils literal notranslate"><span class="pre">extra_fields</span></code>
+makes it an error (or a warning), naming the likely cause:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">strict</span> <span class="o">=</span> <span class="n">prompt_func</span><span class="p">(</span><span class="s2">"Do </span><span class="si">{task}</span><span class="s2">"</span><span class="p">,</span> <span class="n">extra_fields</span><span class="o">=</span><span class="s2">"raise"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">strict</span><span class="p">(</span><span class="n">tsk</span><span class="o">=</span><span class="s2">"x"</span><span class="p">)</span>
+<span class="gt">Traceback (most recent call last):</span>
+<span class="c">...</span>
+<span class="gr">TypeError</span>: <span class="n">Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)</span>
 </pre></div>
 </div>
 <dl class="field-list simple">
@@ -3500,13 +3519,16 @@ function. <code class="docutils literal notranslate"><span class="pre">None</spa
 <li><p><strong>temperature</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Temperature for generation</p></li>
 <li><p><strong>name</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Optional <code class="docutils literal notranslate"><span class="pre">__name__</span></code> for the generated function (for tracing /
 identity). Defaults to <code class="docutils literal notranslate"><span class="pre">&quot;prompt_based_function&quot;</span></code>.</p></li>
-<li><p><strong>extra_fields</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'ignore'</span></span></code></span>, <span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'warn'</span></span></code></span>, <span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'raise'</span></span></code></span>]</span>) – What the generated function does with a keyword that is not a
-template field: <code class="docutils literal notranslate"><span class="pre">&quot;ignore&quot;</span></code> (default: the historical behaviour, for callers
-that pass one shared kwargs dict to several prompt functions), <code class="docutils literal notranslate"><span class="pre">&quot;warn&quot;</span></code>
-(a <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>) or <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> (a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, as a plain function with
-the advertised signature would). A placeholder written where braces are
-literal (inside a <code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">fence)</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">a</span> <span class="pre">field,</span> <span class="pre">so</span> <span class="pre">a</span> <span class="pre">value</span> <span class="pre">passed</span> <span class="pre">for</span> <span class="pre">it</span> <span class="pre">is</span>
-<span class="pre">dropped</span> <span class="pre">without</span> <span class="pre">a</span> <span class="pre">word</span> <span class="pre">under</span> <span class="pre">``&quot;ignore&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> catches that.</p></li>
+<li><p><strong>extra_fields</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Literal</span></code></a>[<span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'ignore'</span></span></code></span>, <span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'warn'</span></span></code></span>, <span class="highlight sphinx_autodoc_typehints-value"><code class="docutils literal notranslate"><span class="s1"><span class="pre">'raise'</span></span></code></span>]]</span>) – What the generated function does with a keyword that is not a
+template field: <code class="docutils literal notranslate"><span class="pre">&quot;ignore&quot;</span></code> (the historical behaviour, for callers that pass
+one shared kwargs dict to several prompt functions), <code class="docutils literal notranslate"><span class="pre">&quot;warn&quot;</span></code> (an
+<a class="reference internal" href="#aix.ExtraFieldsWarning" title="aix.ExtraFieldsWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExtraFieldsWarning</span></code></a>) or <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> (a <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, as a plain
+function with the advertised signature would). <code class="docutils literal notranslate"><span class="pre">None</span></code> (default) reads the
+<code class="docutils literal notranslate"><span class="pre">AIX_PROMPT_EXTRA_FIELDS</span></code> environment variable, else <code class="docutils literal notranslate"><span class="pre">&quot;ignore&quot;</span></code>: set it
+once for a process, a CI run or a test suite. A placeholder written where
+braces are literal (inside a <code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">fence)</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">a</span> <span class="pre">field,</span> <span class="pre">so</span> <span class="pre">a</span> <span class="pre">value</span> <span class="pre">passed</span>
+<span class="pre">for</span> <span class="pre">it</span> <span class="pre">is</span> <span class="pre">dropped</span> <span class="pre">without</span> <span class="pre">a</span> <span class="pre">word</span> <span class="pre">under</span> <span class="pre">``&quot;ignore&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> catches that
+and says which keyword is written there, or which field it may be a typo of.</p></li>
 <li><p><strong>**chat_kwargs</strong> – Additional parameters passed to chat()</p></li>
 </ul>
 </dd>
@@ -4197,6 +4219,7 @@ block keeps the scope for its lifetime.</p>
 <li><a class="reference internal" href="#aix.EmbeddingCache.embed_batch"><code class="docutils literal notranslate"><span class="pre">EmbeddingCache.embed_batch()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#aix.ExtraFieldsWarning"><code class="docutils literal notranslate"><span class="pre">ExtraFieldsWarning</span></code></a></li>
 <li><a class="reference internal" href="#aix.GeneratedAudio"><code class="docutils literal notranslate"><span class="pre">GeneratedAudio</span></code></a><ul>
 <li><a class="reference internal" href="#aix.GeneratedAudio.as_bytes"><code class="docutils literal notranslate"><span class="pre">GeneratedAudio.as_bytes()</span></code></a></li>
 <li><a class="reference internal" href="#aix.GeneratedAudio.play"><code class="docutils literal notranslate"><span class="pre">GeneratedAudio.play()</span></code></a></li>
@@ -4355,7 +4378,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=632567c8"></script>
+</div><script src="../_static/documentation_options.js?v=24492740"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

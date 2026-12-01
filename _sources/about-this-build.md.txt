@@ -5,19 +5,19 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-01 05:36 UTC** from commit <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b</code></a> on branch <code>master</code>, for **aix 0.0.69** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 12:25 UTC** from commit <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d16</code></a> on branch <code>master</code>, for **aix 0.0.70** (from <code>pyproject.toml</code>).
 
 :::{warning}
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.69) is behind the latest release on PyPI (0.0.70): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install aix` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code></a> |
+| Commit | <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code></a> |
 | Branch | <code>master</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -28,9 +28,9 @@ The documentation and the package may be misaligned:
 | | |
 |---|---|
 | Repository | <code>addaix/aix</code> |
-| Run | <a href="https://github.com/addaix/aix/actions/runs/46583859417">46583859417</a> |
+| Run | <a href="https://github.com/addaix/aix/actions/runs/46645558778">46645558778</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code> (in the history of the built commit) |
+| Event commit | <code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -55,13 +55,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.70/">0.0.70</a>, newer than the documented version (0.0.69).
+Latest release: <a href="https://pypi.org/project/aix/0.0.71/">0.0.71</a>, newer than the documented version (0.0.70).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 535c61b4768bf5d83d5a972ddbb574e3e9a0f24d
+git checkout 9c84d1635481d1f9f8d21a0d4442a4cd0551114f
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

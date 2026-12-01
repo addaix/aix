@@ -298,6 +298,7 @@
 <span class="sd">    'Python generally has better...'</span>
 <span class="sd">"""</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">keyword</span>
@@ -586,6 +587,50 @@
 
 
 <span class="n">_EXTRA_FIELDS_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="s2">"warn"</span><span class="p">,</span> <span class="s2">"raise"</span><span class="p">)</span>
+<span class="c1">#: Set to ``warn`` or ``raise`` to change what every ``prompt_func`` that does not say</span>
+<span class="c1">#: (``extra_fields=None``) does with a keyword that is not a template field: once for a</span>
+<span class="c1">#: process, a CI run or a test suite.</span>
+<span class="n">_EXTRA_FIELDS_ENVVAR</span> <span class="o">=</span> <span class="s2">"AIX_PROMPT_EXTRA_FIELDS"</span>
+
+
+<div class="viewcode-block" id="ExtraFieldsWarning">
+<a class="viewcode-back" href="../../_autosummary/aix.prompts.html#aix.ExtraFieldsWarning">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ExtraFieldsWarning</span><span class="p">(</span><span class="ne">UserWarning</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A generated prompt function was called with a keyword that is not a template field (``extra_fields="warn"``)."""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_extra_field_hints</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">param_names</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""For each unexpected keyword, why it is probably not a field: written in a fence, written ``{{like this}}``, or a typo of a field.</span>
+
+<span class="sd">    &gt;&gt;&gt; _extra_field_hints(["out"], "Do {a}\\n```\\n{out}\\n```", ["a"])</span>
+<span class="sd">    " 'out' is written inside a ``` fence, where braces are literal text: it is not a field."</span>
+<span class="sd">    &gt;&gt;&gt; _extra_field_hints(["lit"], "{{lit}} {a}", ["a"])</span>
+<span class="sd">    " 'lit' is written {{like this}}, which is literal text: it is not a field."</span>
+<span class="sd">    &gt;&gt;&gt; _extra_field_hints(["tsk"], "Do {task}", ["task"])</span>
+<span class="sd">    " ('tsk': did you mean 'task'?)"</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">difflib</span>
+
+    <span class="n">fenced</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span>
+        <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{(\w+)"</span><span class="p">,</span> <span class="n">region</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">escaped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{\{(\w+)"</span><span class="p">,</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">template</span><span class="p">)))</span>
+    <span class="n">hints</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">extra</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">fenced</span><span class="p">:</span>
+            <span class="n">hints</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">" '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' is written inside a ``` fence, where braces are literal text: it is not a field."</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">escaped</span><span class="p">:</span>
+            <span class="n">hints</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">" '</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">' is written </span><span class="se">{{{{</span><span class="s2">like this</span><span class="se">}}}}</span><span class="s2">, which is literal text: it is not a field."</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">close</span> <span class="o">:=</span> <span class="n">difflib</span><span class="o">.</span><span class="n">get_close_matches</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">param_names</span><span class="p">),</span> <span class="n">n</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+            <span class="n">hints</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">" ('</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">': did you mean '</span><span class="si">{</span><span class="n">close</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">'?)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">hints</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="prompt_func">
@@ -599,7 +644,7 @@
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">temperature</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">extra_fields</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="s2">"warn"</span><span class="p">,</span> <span class="s2">"raise"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"ignore"</span><span class="p">,</span>
+    <span class="n">extra_fields</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="s2">"warn"</span><span class="p">,</span> <span class="s2">"raise"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">chat_kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Create a callable function from a prompt template.</span>
@@ -627,6 +672,15 @@
 <span class="sd">    &gt;&gt;&gt; str(signature(prompt_func("{a} {b:x}")))</span>
 <span class="sd">    "(*, a: str, b: str = 'x')"</span>
 
+<span class="sd">    A keyword that is not a field is dropped without a word by default; ``extra_fields``</span>
+<span class="sd">    makes it an error (or a warning), naming the likely cause:</span>
+
+<span class="sd">    &gt;&gt;&gt; strict = prompt_func("Do {task}", extra_fields="raise")</span>
+<span class="sd">    &gt;&gt;&gt; strict(tsk="x")</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">    ...</span>
+<span class="sd">    TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)</span>
+
 <span class="sd">    Args:</span>
 <span class="sd">        template: Prompt template with {var} placeholders for parameters</span>
 <span class="sd">        output_schema: Optional schema for structured output. Can be:</span>
@@ -652,12 +706,15 @@
 <span class="sd">        name: Optional ``__name__`` for the generated function (for tracing /</span>
 <span class="sd">            identity). Defaults to ``"prompt_based_function"``.</span>
 <span class="sd">        extra_fields: What the generated function does with a keyword that is not a</span>
-<span class="sd">            template field: ``"ignore"`` (default: the historical behaviour, for callers</span>
-<span class="sd">            that pass one shared kwargs dict to several prompt functions), ``"warn"``</span>
-<span class="sd">            (a ``UserWarning``) or ``"raise"`` (a ``TypeError``, as a plain function with</span>
-<span class="sd">            the advertised signature would). A placeholder written where braces are</span>
-<span class="sd">            literal (inside a ``` fence) is not a field, so a value passed for it is</span>
-<span class="sd">            dropped without a word under ``"ignore"``; ``"raise"`` catches that.</span>
+<span class="sd">            template field: ``"ignore"`` (the historical behaviour, for callers that pass</span>
+<span class="sd">            one shared kwargs dict to several prompt functions), ``"warn"`` (an</span>
+<span class="sd">            :class:`ExtraFieldsWarning`) or ``"raise"`` (a ``TypeError``, as a plain</span>
+<span class="sd">            function with the advertised signature would). ``None`` (default) reads the</span>
+<span class="sd">            ``AIX_PROMPT_EXTRA_FIELDS`` environment variable, else ``"ignore"``: set it</span>
+<span class="sd">            once for a process, a CI run or a test suite. A placeholder written where</span>
+<span class="sd">            braces are literal (inside a ``` fence) is not a field, so a value passed</span>
+<span class="sd">            for it is dropped without a word under ``"ignore"``; ``"raise"`` catches that</span>
+<span class="sd">            and says which keyword is written there, or which field it may be a typo of.</span>
 <span class="sd">        **chat_kwargs: Additional parameters passed to chat()</span>
 
 <span class="sd">    Returns:</span>
@@ -705,16 +762,19 @@
     <span class="c1"># templates are unchanged, so existing callers behave identically.</span>
     <span class="k">if</span> <span class="n">output_schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">response_schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass output_schema or response_schema, not both."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">extra_fields</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># not chosen here: the process-wide setting, else the historical one</span>
+        <span class="n">extra_fields</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_EXTRA_FIELDS_ENVVAR</span><span class="p">,</span> <span class="s2">"ignore"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"ignore"</span>
     <span class="k">if</span> <span class="n">extra_fields</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_EXTRA_FIELDS_MODES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"extra_fields must be one of </span><span class="si">{</span><span class="n">_EXTRA_FIELDS_MODES</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">extra_fields</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">format_ready</span><span class="p">,</span> <span class="n">param_names</span><span class="p">,</span> <span class="n">template_defaults</span> <span class="o">=</span> <span class="n">_prepare_template</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
+    <span class="n">field_set</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">param_names</span><span class="p">)</span>  <span class="c1"># once: a list is searched once per keyword per call</span>
 
     <span class="c1"># Build the actual function</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">generated_function</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
         <span class="n">extra</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">param_names</span><span class="p">]</span>
+            <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">field_set</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">extra_fields</span> <span class="o">!=</span> <span class="s2">"ignore"</span>
             <span class="k">else</span> <span class="p">[]</span>
         <span class="p">)</span>
@@ -722,15 +782,10 @@
             <span class="n">message</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Unexpected keyword(s) </span><span class="si">{</span><span class="n">extra</span><span class="si">}</span><span class="s2">: not fields of the template "</span>
                 <span class="sa">f</span><span class="s2">"(fields: </span><span class="si">{</span><span class="n">param_names</span><span class="si">}</span><span class="s2">)."</span>
-            <span class="p">)</span>
-            <span class="k">if</span> <span class="s2">"```"</span> <span class="ow">in</span> <span class="n">template</span> <span class="ow">or</span> <span class="s2">"{{"</span> <span class="ow">in</span> <span class="n">template</span><span class="p">:</span>
-                <span class="n">message</span> <span class="o">+=</span> <span class="p">(</span>
-                    <span class="s2">" A placeholder inside a ``` fence, or written {{like this}}, "</span>
-                    <span class="s2">"is literal text, not a field."</span>
-                <span class="p">)</span>
+            <span class="p">)</span> <span class="o">+</span> <span class="n">_extra_field_hints</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">template</span><span class="p">,</span> <span class="n">param_names</span><span class="p">)</span>
             <span class="k">if</span> <span class="n">extra_fields</span> <span class="o">==</span> <span class="s2">"raise"</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="n">message</span><span class="p">)</span>
-            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="ne">UserWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">ExtraFieldsWarning</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
         <span class="c1"># Apply template defaults, then require a value for every field.</span>
         <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">template_defaults</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">}</span>
         <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">param</span> <span class="k">for</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">param_names</span> <span class="k">if</span> <span class="n">param</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">values</span><span class="p">]</span>
@@ -1582,7 +1637,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=632567c8"></script>
+</div><script src="../../_static/documentation_options.js?v=24492740"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

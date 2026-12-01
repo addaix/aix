@@ -1,4 +1,4 @@
-> built 2026-12-01 05:36 UTC from 535c61b (master) · aix 0.0.69. Details: build_info.json
+> built 2026-12-01 12:25 UTC from 9c84d16 (master) · aix 0.0.70. Details: build_info.json
 
 # index.html.md
 
@@ -3569,6 +3569,7 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 |-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------|
 | [`SamplingError`](_autosummary/aix.html.md#aix.SamplingError)(message, \*[, samples])              | A request inside [`sample()`](_autosummary/aix.html.md#aix.sample) failed (with `on_error="raise"`). |
 | [`SchemaValidationError`](_autosummary/aix.html.md#aix.SchemaValidationError)(message, \*[, text, detail]) | A reply was not JSON, or did not match the response schema.                                                  |
+| [`ExtraFieldsWarning`](_autosummary/aix.html.md#aix.ExtraFieldsWarning)                                 | A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`).  |
 | [`ConstraintViolation`](_autosummary/aix.html.md#aix.ConstraintViolation)(message, \*[, answer, ...])    | Raised when an LLM answer does not satisfy the requested constraint.                                         |
 
 ### *class* aix.AixConfig(chat=ChatConfig(), embeddings=EmbeddingConfig(), image=ImageConfig(), audio=AudioConfig(), video=VideoConfig(), vision=VisionConfig(), aliases=<factory>)
@@ -3914,6 +3915,12 @@ Get embeddings for multiple texts, using cache when possible.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]]
 * **Returns:**
   List of embeddings in same order as input texts
+
+### *exception* aix.ExtraFieldsWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`).
 
 ### *class* aix.GeneratedAudio(data, model=None, text=None, voice=None, format='mp3')
 
@@ -5931,7 +5938,7 @@ sit above this and are applied elsewhere.
 * **Returns:**
   A fully resolved [`AixConfig`](_autosummary/aix.html.md#aix.AixConfig).
 
-### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
+### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -5962,6 +5969,17 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
+A keyword that is not a field is dropped without a word by default; `extra_fields`
+makes it an error (or a warning), naming the likely cause:
+
+```pycon
+>>> strict = prompt_func("Do {task}", extra_fields="raise")
+>>> strict(tsk="x")
+Traceback (most recent call last):
+...
+TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)
+```
+
 * **Parameters:**
   * **template** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Prompt template with {var} placeholders for parameters
   * **output_schema** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`type`](https://docs.python.org/3/builtins/functions.html#type)]) – Optional schema for structured output. Can be:
@@ -5986,13 +6004,16 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
-  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
-    template field: `"ignore"` (default: the historical behaviour, for callers
-    that pass one shared kwargs dict to several prompt functions), `"warn"`
-    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
-    the advertised signature would). A placeholder written where braces are
-    literal (inside a `` fence) is not a field, so a value passed for it is
-    dropped without a word under ``"ignore"`; `"raise"` catches that.
+  * **extra_fields** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (the historical behaviour, for callers that pass
+    one shared kwargs dict to several prompt functions), `"warn"` (an
+    [`ExtraFieldsWarning`](_autosummary/aix.html.md#aix.ExtraFieldsWarning)) or `"raise"` (a `TypeError`, as a plain
+    function with the advertised signature would). `None` (default) reads the
+    `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
+    once for a process, a CI run or a test suite. A placeholder written where
+    braces are literal (inside a `` fence) is not a field, so a value passed
+    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
@@ -6850,8 +6871,9 @@ Multiple parameters:
 
 ### Exceptions
 
-| [`ConstraintViolation`](_autosummary/aix.prompts.html.md#aix.prompts.ConstraintViolation)(message, \*[, answer, ...])   | Raised when an LLM answer does not satisfy the requested constraint.   |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------|
+| [`ConstraintViolation`](_autosummary/aix.prompts.html.md#aix.prompts.ConstraintViolation)(message, \*[, answer, ...])   | Raised when an LLM answer does not satisfy the requested constraint.                                        |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
+| [`ExtraFieldsWarning`](_autosummary/aix.prompts.html.md#aix.prompts.ExtraFieldsWarning)                                | A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`). |
 
 ### *class* aix.prompts.CommonFuncs(model=None)
 
@@ -6895,6 +6917,12 @@ The constraint the value failed, verbatim as passed in.
 >>> isinstance(violation, ValueError)
 True
 ```
+
+### *exception* aix.prompts.ExtraFieldsWarning
+
+Bases: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+A generated prompt function was called with a keyword that is not a template field (`extra_fields="warn"`).
 
 ### *class* aix.prompts.PromptFuncs(model=None, \*\*default_kwargs)
 
@@ -7049,7 +7077,7 @@ True
 ... )
 ```
 
-### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields='ignore', \*\*chat_kwargs)
+### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -7080,6 +7108,17 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
+A keyword that is not a field is dropped without a word by default; `extra_fields`
+makes it an error (or a warning), naming the likely cause:
+
+```pycon
+>>> strict = prompt_func("Do {task}", extra_fields="raise")
+>>> strict(tsk="x")
+Traceback (most recent call last):
+...
+TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['task']). ('tsk': did you mean 'task'?)
+```
+
 * **Parameters:**
   * **template** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Prompt template with {var} placeholders for parameters
   * **output_schema** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`type`](https://docs.python.org/3/builtins/functions.html#type)]) – Optional schema for structured output. Can be:
@@ -7104,13 +7143,16 @@ The signature lists every template field, keyword-only, with its default:
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Temperature for generation
   * **name** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional `__name__` for the generated function (for tracing /
     identity). Defaults to `"prompt_based_function"`.
-  * **extra_fields** ([`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]) – What the generated function does with a keyword that is not a
-    template field: `"ignore"` (default: the historical behaviour, for callers
-    that pass one shared kwargs dict to several prompt functions), `"warn"`
-    (a `UserWarning`) or `"raise"` (a `TypeError`, as a plain function with
-    the advertised signature would). A placeholder written where braces are
-    literal (inside a `` fence) is not a field, so a value passed for it is
-    dropped without a word under ``"ignore"`; `"raise"` catches that.
+  * **extra_fields** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Literal`](https://docs.python.org/3/library/typing.html#typing.Literal)[`'ignore'`, `'warn'`, `'raise'`]]) – What the generated function does with a keyword that is not a
+    template field: `"ignore"` (the historical behaviour, for callers that pass
+    one shared kwargs dict to several prompt functions), `"warn"` (an
+    [`ExtraFieldsWarning`](_autosummary/aix.prompts.html.md#aix.prompts.ExtraFieldsWarning)) or `"raise"` (a `TypeError`, as a plain
+    function with the advertised signature would). `None` (default) reads the
+    `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
+    once for a process, a CI run or a test suite. A placeholder written where
+    braces are literal (inside a `` fence) is not a field, so a value passed
+    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)
@@ -8352,18 +8394,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-01 05:36 UTC** from commit <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b</code></a> on branch <code>master</code>, for **aix 0.0.69** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-01 12:25 UTC** from commit <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d16</code></a> on branch <code>master</code>, for **aix 0.0.70** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.69) is behind the latest release on PyPI (0.0.70): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/535c61b4768bf5d83d5a972ddbb574e3e9a0f24d"><code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8374,9 +8416,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46583859417">46583859417</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46645558778">46645558778</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>535c61b4768bf5d83d5a972ddbb574e3e9a0f24d</code> (in the history of the built commit) |
+| Event commit | <code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8401,13 +8443,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.70/">0.0.70</a>, newer than the documented version (0.0.69).
+Latest release: <a href="https://pypi.org/project/aix/0.0.71/">0.0.71</a>, newer than the documented version (0.0.70).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 535c61b4768bf5d83d5a972ddbb574e3e9a0f24d
+git checkout 9c84d1635481d1f9f8d21a0d4442a4cd0551114f
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
