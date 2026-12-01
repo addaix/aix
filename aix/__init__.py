@@ -94,6 +94,7 @@ from aix.embeddings import (
     truncate_segment,
 )
 from aix.prompts import (
+    ExtraFieldsWarning,
     prompt_func,
     prompt_to_text,
     prompt_to_json,
@@ -210,6 +211,7 @@ __all__ = [
     "EmbeddingCache",
     # Prompts
     "prompt_func",
+    "ExtraFieldsWarning",
     "prompt_to_text",
     "prompt_to_json",
     "PromptFuncs",
