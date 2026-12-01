@@ -487,14 +487,18 @@ def prompt_func(
     # templates are unchanged, so existing callers behave identically.
     if output_schema is not None and response_schema is not None:
         raise ValueError("Pass output_schema or response_schema, not both.")
-    if extra_fields is None:  # not chosen here: the process-wide setting, else the historical one
+    if (
+        extra_fields is None
+    ):  # not chosen here: the process-wide setting, else the historical one
         extra_fields = os.environ.get(_EXTRA_FIELDS_ENVVAR, "ignore") or "ignore"
     if extra_fields not in _EXTRA_FIELDS_MODES:
         raise ValueError(
             f"extra_fields must be one of {_EXTRA_FIELDS_MODES}, got {extra_fields!r}"
         )
     format_ready, param_names, template_defaults = _prepare_template(template)
-    field_set = frozenset(param_names)  # once: a list is searched once per keyword per call
+    field_set = frozenset(
+        param_names
+    )  # once: a list is searched once per keyword per call
 
     # Build the actual function
     def generated_function(**kwargs):
