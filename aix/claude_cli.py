@@ -26,6 +26,7 @@ before the prompt is sent::
 
     >>> run = claude_cli_agent(  # doctest: +SKIP
     ...     "Summarise today's notes.",
+    ...     model="claude-cli/sonnet",
     ...     mcp_servers={"notes": {"command": "python", "args": ["notes_server.py"]}},
     ...     expect_tools=["mcp__notes__search", "mcp__notes__save_summary"],
     ... )
@@ -224,21 +225,19 @@ HANDSHAKE_PROMPT = "Reply with the single word READY."
 DFLT_AGENT_MAX_TURNS = 20
 
 
-class ToolListError(RuntimeError):
-    """The run's tools are not the ones the caller expected; the prompt was not sent."""
-
-
 @dataclass(frozen=True)
 class AgentRun:
     """What one :func:`claude_cli_agent` run did.
 
-    ``tools`` is the tool list the CLI reported for the run; ``tool_calls`` the calls
-    the model made, in order (``{"name", "input"}``); ``cost_usd`` what the CLI
-    estimates at list price (notional on a subscription); ``usage`` its token counts;
-    ``raw`` its final result event.
+    ``tools`` is every tool the CLI reported for the run (MCP tools and built-in ones);
+    ``tool_calls`` the calls the model made for the prompt, in order
+    (``{"name", "input"}``); ``num_turns`` and ``usage`` (token counts) are the
+    prompt's; ``cost_usd`` is what the CLI estimates for the whole process at list
+    price (notional on a subscription), the check's first message included; ``raw`` is
+    the final result event (empty when the run was stopped before one).
     """
 
-    text: str
+    text: str = ""
     tools: tuple[str, ...] = ()
     tool_calls: tuple[dict, ...] = ()
     num_turns: int = 0
@@ -249,26 +248,54 @@ class AgentRun:
     raw: Mapping[str, Any] = field(default_factory=dict)
 
 
+class AgentStopped(RuntimeError):
+    """The run ended without completing: a limit, a CLI error, a lost process.
+
+    ``reason`` says which (``timeout``, ``max_turns``, ``budget_exhausted``, the CLI's
+    own word otherwise); ``run`` is what had happened by then, tool calls included, so
+    a caller can tell what the agent already did.
+    """
+
+    def __init__(self, message: str, *, reason: str, run: AgentRun):
+        super().__init__(message)
+        self.reason, self.run = reason, run
+
+
+class AgentTimeout(AgentStopped, TimeoutError):
+    """The run did not finish within ``timeout`` seconds; it was killed."""
+
+
+class ToolListError(RuntimeError):
+    """A checked run's tools are not the expected ones; the run was stopped.
+
+    ``prompt_sent`` is ``False`` when the difference was found before the caller's
+    prompt was written (the usual case), ``True`` when the tool list changed after it.
+    """
+
+    def __init__(self, message: str, *, prompt_sent: bool, tools: tuple[str, ...]):
+        super().__init__(message)
+        self.prompt_sent, self.tools = prompt_sent, tools
+
+
 def _agent_argv(
     name: str,
     *,
     system: Optional[str],
     mcp_config: Optional[str],
-    tools: Iterable[str],
+    builtin_tools: Iterable[str],
     allowed_tools: Iterable[str],
     max_turns: int,
     max_budget_usd: Optional[float],
-    extra_args: Iterable[str],
 ) -> list[str]:
     argv = [
         "claude", "-p", "--model", name,
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
         "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands",
         "--setting-sources", "project", "--permission-mode", "dontAsk",
-        "--permission-prompts", "none", "--tools", ",".join(tools),
+        "--permission-prompts", "none", "--tools", ",".join(builtin_tools),
         # A backstop: connectors of the signed-in account are never part of a run.
         "--disallowedTools", "mcp__claude_ai_*",
-        "--max-turns", str(int(max_turns)),
+        "--max-turns", str(max_turns),
     ]  # fmt: skip
     allowed = list(allowed_tools)
     if allowed:
@@ -279,11 +306,12 @@ def _agent_argv(
         argv += ["--max-budget-usd", str(max_budget_usd)]
     if system:
         argv += ["--system-prompt", system]
-    return [*argv, *extra_args]
+    return argv
 
 
 def _kill(proc: Any) -> None:
-    """Stop the CLI and everything it started (its MCP servers are its children)."""
+    """Stop the CLI and what it started (its MCP servers share its process group), and
+    reap it. Where there are no process groups (Windows) only the CLI itself is killed."""
     try:
         os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     except (OSError, AttributeError, TypeError):
@@ -291,152 +319,216 @@ def _kill(proc: Any) -> None:
             proc.kill()
         except OSError:
             pass
+    try:
+        proc.wait(timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def _stop_reason(event: Mapping[str, Any]) -> Optional[str]:
+    """Why a result event is not a completed run, or ``None`` when it is one."""
+    reason = event.get("terminal_reason")
+    if event.get("is_error") or reason not in (None, "completed"):
+        return str(reason or event.get("subtype") or "error")
+    return None
 
 
 def claude_cli_agent(
     prompt: str,
     *,
-    model: str = "claude-cli/sonnet",
+    model: str,
     system: Optional[str] = None,
     mcp_servers: Optional[Mapping[str, Mapping[str, Any]]] = None,
-    tools: Iterable[str] = (),
+    builtin_tools: Iterable[str] = (),
     allowed_tools: Optional[Iterable[str]] = None,
     expect_tools: Optional[Iterable[str]] = None,
     max_turns: int = DFLT_AGENT_MAX_TURNS,
     max_budget_usd: Optional[float] = None,
     timeout: float = 600,
-    cwd: Optional[str] = None,
-    extra_args: Iterable[str] = (),
     popen: Optional[Callable[..., Any]] = None,
 ) -> AgentRun:
     """Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.
 
-    The run gets the tools of ``mcp_servers`` (``{name: {"command", "args", "env"}}``,
-    the ``mcpServers`` table of an MCP config) and the built-in ``tools`` you list
-    (none by default: no shell, no file access, no web). Nothing else is loaded: no
-    user settings, hooks, plugins, slash commands or MCP servers configured elsewhere,
-    and no connector of the signed-in account. ``allowed_tools`` are the permission
-    rules (default: every tool of each server, and each built-in tool listed); a call
-    outside them is denied, never asked about, and reported in ``permission_denials``.
+    ``model`` is ``"claude-cli/<name>"``. The run gets the tools of ``mcp_servers``
+    (``{name: {"command", "args", "env"}}``, the ``mcpServers`` table of an MCP config)
+    and the ``builtin_tools`` you list (none by default: no shell, no file access, no
+    web). It runs in a fresh private folder, and nothing else is loaded: no user
+    settings, hooks, plugins, slash commands or MCP servers configured elsewhere, and
+    no connector of the signed-in account. ``allowed_tools`` are the permission rules
+    (default: ``expect_tools`` when given, else every tool of each server and each
+    built-in tool listed); a call outside them is denied, never asked about, and
+    reported in ``permission_denials``.
 
     ``expect_tools`` makes the run **checked**: a first message that carries nothing of
     yours is sent, the tool list the CLI reports is compared with ``expect_tools``, and
-    only when they are the same set is ``prompt`` sent. Otherwise the run is stopped and
-    :class:`ToolListError` raised. Use it when the prompt holds text you do not trust.
+    only when they are the same set is ``prompt`` sent. A different list, or no list
+    at all, stops the run with :class:`ToolListError`. Use it when the prompt holds text
+    you do not trust. The servers' own code is yours to trust: the check covers which
+    tools the model can call, not what a tool does.
 
-    Limits: ``max_turns``, ``max_budget_usd`` (the CLI's own estimate) and ``timeout``
-    seconds for the whole run, after which the CLI and its servers are killed and
-    ``TimeoutError`` raised. A CLI error, or a run that stopped on a limit, raises
-    ``RuntimeError``. ``popen`` is the ``subprocess.Popen`` seam.
+    Limits: ``max_turns`` (per message), ``max_budget_usd`` (the CLI's own estimate, for
+    the whole process) and ``timeout`` seconds for the whole run. A run that does not
+    complete raises :class:`AgentStopped` (:class:`AgentTimeout` for the time limit,
+    after the CLI and its servers are killed), which carries what the run had done.
+    ``popen`` is the ``subprocess.Popen`` seam.
     """
-    name = model[len(CLAUDE_CLI_PREFIX) :] if is_claude_cli_model(model) else model
+    if not is_claude_cli_model(model):
+        raise ValueError(f"Not a claude-cli/ model: {model!r} (e.g. 'claude-cli/sonnet')")
+    name = model[len(CLAUDE_CLI_PREFIX) :]
     if not name or name.startswith("-") or any(c.isspace() for c in name):
         raise ValueError(f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')")
-    tools = list(tools)
+    if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
+        raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
+    builtin_tools = list(builtin_tools)
     servers = dict(mcp_servers or {})
-    if allowed_tools is None:
-        allowed_tools = [f"mcp__{server}__*" for server in servers] + tools
     expected = None if expect_tools is None else set(expect_tools)
+    if allowed_tools is None:
+        allowed_tools = (
+            sorted(expected)
+            if expected is not None
+            else [f"mcp__{server}__*" for server in servers] + builtin_tools
+        )
     env = {k: v for k, v in os.environ.items() if k not in _API_CREDENTIAL_VARS}
     # The signed-in account's connectors (mail, chat...) stay out of an agent run.
     env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
-    deadline = time.monotonic() + timeout
+    started = time.monotonic()
+    deadline = started + timeout
+    seen_tools: list[str] = []
+    calls: list[dict] = []
+    cost = [0.0]
+
+    def so_far(event: Optional[Mapping[str, Any]] = None) -> AgentRun:
+        event = event or {}
+        return AgentRun(
+            text=str(event.get("result") or ""),
+            tools=tuple(seen_tools),
+            tool_calls=tuple(calls),
+            num_turns=int(event.get("num_turns") or 0),
+            cost_usd=float(event.get("total_cost_usd") or cost[0]),
+            usage=dict(event.get("usage") or {}),
+            duration_s=round(time.monotonic() - started, 3),
+            permission_denials=tuple(event.get("permission_denials") or ()),
+            raw=dict(event),
+        )
+
     with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
         config_path = None
         if servers:
             config_path = os.path.join(neutral, "mcp.json")
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump({"mcpServers": servers}, f)
-        # The config file sits in the same private folder, but outside the working
-        # directory, so ``--setting-sources project`` finds nothing there.
-        workdir = cwd or os.path.join(neutral, "cwd")
-        os.makedirs(workdir, exist_ok=True)
+        # The working directory is an empty folder of its own, so that
+        # ``--setting-sources project`` finds no settings, hooks or MCP config in it.
+        workdir = os.path.join(neutral, "cwd")
+        os.makedirs(workdir)
         argv = _agent_argv(
-            name, system=system, mcp_config=config_path, tools=tools,
-            allowed_tools=allowed_tools, max_turns=max_turns,
-            max_budget_usd=max_budget_usd, extra_args=extra_args,
+            name, system=system, mcp_config=config_path, builtin_tools=builtin_tools,
+            allowed_tools=allowed_tools, max_turns=int(max_turns),
+            max_budget_usd=max_budget_usd,
         )  # fmt: skip
-        proc = (popen or subprocess.Popen)(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, env=env, cwd=workdir, start_new_session=True,
-        )  # fmt: skip
-        events: queue.Queue = queue.Queue()
+        with open(os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8") as errors:
+            proc = (popen or subprocess.Popen)(
+                argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors,
+                text=True, encoding="utf-8", errors="replace", env=env, cwd=workdir,
+                start_new_session=True,
+            )  # fmt: skip
+            events: queue.Queue = queue.Queue()
 
-        def pump() -> None:
-            for line in proc.stdout:
-                events.put(line)
-            events.put(None)
-
-        threading.Thread(target=pump, daemon=True).start()
-        seen_tools: list[str] = []
-        calls: list[dict] = []
-
-        def send(text: str) -> None:
-            message = {"type": "user", "message": {"role": "user", "content": text}}
-            proc.stdin.write(json.dumps(message) + "\n")
-            proc.stdin.flush()
-
-        def until_result(*, check: bool) -> dict:
-            while True:
+            def pump() -> None:
                 try:
-                    line = events.get(timeout=max(0.0, deadline - time.monotonic()))
-                except queue.Empty:
-                    raise TimeoutError(f"{model}: no result within {timeout:g} s") from None
-                if line is None:
-                    raise RuntimeError(
-                        f"`claude -p` ended without a result: {(proc.stderr.read() or '')[:300]!r}"
-                    )
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue
-                kind = event.get("type")
-                if kind == "system" and event.get("subtype") == "init":
-                    seen_tools[:] = list(event.get("tools") or [])
-                    if check and set(seen_tools) != expected:
-                        raise ToolListError(
-                            f"{model}: the run has tools {sorted(seen_tools)}, "
-                            f"expected {sorted(expected)}; the prompt was not sent"
-                        )
-                elif kind == "assistant":
-                    for part in (event.get("message") or {}).get("content") or []:
-                        if isinstance(part, dict) and part.get("type") == "tool_use":
-                            calls.append({"name": part.get("name"), "input": part.get("input")})
-                elif kind == "result":
-                    return event
+                    for line in proc.stdout:
+                        events.put(line)
+                finally:
+                    events.put(None)
 
-        started = time.monotonic()
-        try:
-            if expected is not None:
-                send(HANDSHAKE_PROMPT)
-                first = until_result(check=True)
-                if first.get("is_error"):
-                    raise RuntimeError(f"{model}: {str(first.get('result'))[:200]!r}")
-                calls.clear()
-            send(prompt)
-            # The CLI reports the tool list again for each message: checked again.
-            data = until_result(check=expected is not None)
-        except BaseException:
-            _kill(proc)
-            raise
-        try:  # the result is in hand: a CLI slow to exit does not fail the run
-            proc.stdin.close()
-            proc.wait(timeout=10)
-        except (OSError, subprocess.TimeoutExpired):
-            _kill(proc)
-    if data.get("is_error") or data.get("terminal_reason") not in (None, "completed"):
-        raise RuntimeError(
-            f"{model}: {data.get('terminal_reason') or data.get('subtype')} "
-            f"{str(data.get('result'))[:200]!r}"
-        )
-    return AgentRun(
-        text=str(data.get("result", "")),
-        tools=tuple(seen_tools),
-        tool_calls=tuple(calls),
-        num_turns=int(data.get("num_turns") or 0),
-        cost_usd=float(data.get("total_cost_usd") or 0),
-        usage=dict(data.get("usage") or {}),
-        duration_s=round(time.monotonic() - started, 3),
-        permission_denials=tuple(data.get("permission_denials") or ()),
-        raw=data,
-    )
+            threading.Thread(target=pump, daemon=True).start()
+
+            def said() -> str:
+                try:
+                    errors.seek(0)
+                    return errors.read()[-300:]
+                except (OSError, ValueError):
+                    return ""
+
+            def send(text: str) -> None:
+                message = {"type": "user", "message": {"role": "user", "content": text}}
+                proc.stdin.write(json.dumps(message) + "\n")
+                proc.stdin.flush()
+
+            def until_result(*, prompt_sent: bool) -> dict:
+                """The next result event. In a checked run, the tool list must have
+                been reported for this message, and be the expected one."""
+                listed = False
+                while True:
+                    try:
+                        line = events.get(timeout=max(0.0, deadline - time.monotonic()))
+                    except queue.Empty:
+                        raise AgentTimeout(
+                            f"{model}: no result within {timeout:g} s; the run was killed",
+                            reason="timeout", run=so_far(),
+                        ) from None  # fmt: skip
+                    if line is None:
+                        raise AgentStopped(
+                            f"{model}: `claude -p` ended without a result: {said()!r}",
+                            reason="ended", run=so_far(),
+                        )  # fmt: skip
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    kind = event.get("type")
+                    if kind == "system" and event.get("subtype") == "init":
+                        reported = event.get("tools")
+                        if isinstance(reported, list):
+                            listed = True
+                            seen_tools[:] = [str(t) for t in reported]
+                            if expected is not None and set(seen_tools) != expected:
+                                raise ToolListError(
+                                    f"{model}: the run has tools {sorted(seen_tools)}, expected "
+                                    f"{sorted(expected)}; "
+                                    + ("the prompt had been sent, the run was killed"
+                                       if prompt_sent else "the prompt was not sent"),
+                                    prompt_sent=prompt_sent, tools=tuple(seen_tools),
+                                )  # fmt: skip
+                    elif kind == "assistant":
+                        for part in (event.get("message") or {}).get("content") or []:
+                            if isinstance(part, dict) and part.get("type") == "tool_use":
+                                calls.append({"name": part.get("name"), "input": part.get("input")})
+                    elif kind == "result":
+                        cost[0] = float(event.get("total_cost_usd") or cost[0])
+                        if expected is not None and not listed:
+                            raise ToolListError(
+                                f"{model}: the CLI reported no tool list, so the run's tools "
+                                "could not be checked; "
+                                + ("the prompt had been sent, the run was killed"
+                                   if prompt_sent else "the prompt was not sent"),
+                                prompt_sent=prompt_sent, tools=tuple(seen_tools),
+                            )  # fmt: skip
+                        return event
+
+            def completed(event: dict, what: str) -> dict:
+                reason = _stop_reason(event)
+                if reason:
+                    detail = event.get("result") or event.get("errors") or event.get("subtype")
+                    raise AgentStopped(
+                        f"{model}: {what} stopped ({reason}): {str(detail)[:200]}",
+                        reason=reason, run=so_far(event),
+                    )  # fmt: skip
+                return event
+
+            try:
+                if expected is not None:
+                    send(HANDSHAKE_PROMPT)
+                    completed(until_result(prompt_sent=False), "the tool-list check")
+                    calls.clear()
+                send(prompt)
+                data = completed(until_result(prompt_sent=True), "the run")
+            except BaseException:
+                _kill(proc)
+                raise
+            try:  # the result is in hand: a CLI slow to exit does not fail the run
+                proc.stdin.close()
+                proc.wait(timeout=10)
+            except (OSError, subprocess.TimeoutExpired):
+                _kill(proc)
+    return so_far(data)
