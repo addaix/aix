@@ -137,3 +137,143 @@ def test_a_flag_shaped_or_empty_model_name_is_refused(fake_cli, model):
     with pytest.raises(ValueError, match="model name"):
         aix.chat("hi", model=model)
     assert not fake_cli
+
+
+# ------------------------------------------------------------------ agent runs
+
+
+class FakeAgentCli:
+    """A stand-in for the ``claude -p`` process of an agent run: answers each message
+    written to stdin with an init event, optional tool calls and a result event."""
+
+    def __init__(self, argv, *, tools, replies, **kw):
+        import io
+        import queue as _queue
+
+        self.argv, self.kw, self.pid, self.sent = argv, kw, 4242, []
+        self._lines: _queue.Queue = _queue.Queue()
+        self._tools, self._replies = tools, list(replies)
+        self.stderr = io.StringIO("")
+        self.stdin, self.stdout = self, self
+        self.closed = False
+
+    # stdin
+    def write(self, text):
+        self.sent.append(json.loads(text)["message"]["content"])
+        self._lines.put(json.dumps({"type": "system", "subtype": "init", "tools": self._tools}) + "\n")
+        reply = self._replies.pop(0)
+        for call in reply.get("calls", ()):
+            content = [{"type": "tool_use", "name": call, "input": {"q": "x"}}]
+            self._lines.put(json.dumps({"type": "assistant", "message": {"content": content}}) + "\n")
+        result = {"type": "result", "result": reply["text"], "num_turns": 1 + len(reply.get("calls", ())),
+                  "total_cost_usd": 0.01, "usage": {"output_tokens": 7}, "terminal_reason": "completed",
+                  **reply.get("over", {})}
+        self._lines.put(json.dumps(result) + "\n")
+
+    def flush(self):
+        pass
+
+    def close(self):
+        self.closed = True
+        self._lines.put(None)
+
+    # stdout
+    def __iter__(self):
+        while (line := self._lines.get()) is not None:
+            yield line
+
+    def wait(self, timeout=None):
+        return 0
+
+    def kill(self):
+        self.close()
+
+
+def _agent(monkeypatch, *, tools, replies, **kw):
+    made = []
+
+    def popen(argv, **popen_kw):
+        made.append(FakeAgentCli(argv, tools=tools, replies=replies, **popen_kw))
+        return made[-1]
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-must-not-leak")
+    monkeypatch.setattr(claude_cli.os, "killpg", lambda *a: made[-1].kill())
+    monkeypatch.setattr(claude_cli.os, "getpgid", lambda pid: pid)
+    return made, lambda prompt: claude_cli.claude_cli_agent(prompt, popen=popen, **kw)
+
+
+SERVER = {"notes": {"command": "python", "args": ["server.py"]}}
+TOOLS = ["mcp__notes__search", "mcp__notes__save"]
+
+
+def test_an_agent_run_has_only_the_named_tools_and_limits(monkeypatch):
+    made, run = _agent(
+        monkeypatch, tools=TOOLS, mcp_servers=SERVER, model="claude-cli/haiku", max_turns=5,
+        max_budget_usd=0.5, system="Be brief.",
+        replies=[{"text": "done", "calls": ["mcp__notes__search", "mcp__notes__save"]}],
+    )
+    result = run("summarise")
+    cli = made[0]
+    argv = cli.argv
+    assert argv[:4] == ["claude", "-p", "--model", "haiku"] and "--bare" not in argv
+    assert argv[argv.index("--tools") + 1] == ""  # no built-in tool
+    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
+    assert argv[argv.index("--allowedTools") + 1] == "mcp__notes__*"
+    assert argv[argv.index("--disallowedTools") + 1] == "mcp__claude_ai_*"
+    assert argv[argv.index("--max-turns") + 1] == "5" and argv[argv.index("--max-budget-usd") + 1] == "0.5"
+    assert "--strict-mcp-config" in argv and "--no-session-persistence" in argv
+    assert "ANTHROPIC_API_KEY" not in cli.kw["env"]
+    assert cli.kw["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
+    assert cli.sent == ["summarise"]  # unchecked: no handshake
+    assert result.text == "done" and result.tools == tuple(TOOLS)
+    assert [c["name"] for c in result.tool_calls] == ["mcp__notes__search", "mcp__notes__save"]
+    assert result.num_turns == 3 and result.cost_usd == pytest.approx(0.01)
+    assert result.usage == {"output_tokens": 7}
+
+
+def test_a_checked_run_sends_the_prompt_only_after_the_tool_list_matches(monkeypatch):
+    made, run = _agent(
+        monkeypatch, tools=TOOLS, mcp_servers=SERVER, expect_tools=TOOLS,
+        replies=[{"text": "READY"}, {"text": "done", "calls": ["mcp__notes__save"]}],
+    )
+    result = run("the text of a stranger")
+    assert made[0].sent == [claude_cli.HANDSHAKE_PROMPT, "the text of a stranger"]
+    assert [c["name"] for c in result.tool_calls] == ["mcp__notes__save"]
+
+
+def test_a_checked_run_with_other_tools_never_sends_the_prompt(monkeypatch):
+    made, run = _agent(
+        monkeypatch, tools=[*TOOLS, "Bash"], mcp_servers=SERVER, expect_tools=TOOLS,
+        replies=[{"text": "READY"}],
+    )
+    with pytest.raises(claude_cli.ToolListError, match="Bash"):
+        run("the text of a stranger")
+    assert made[0].sent == [claude_cli.HANDSHAKE_PROMPT]  # the prompt was never written
+    assert made[0].closed  # and the process was stopped
+
+
+def test_an_agent_run_stopped_on_a_limit_raises(monkeypatch):
+    _, run = _agent(
+        monkeypatch, tools=TOOLS, mcp_servers=SERVER,
+        replies=[{"text": "", "over": {"terminal_reason": "max_turns", "subtype": "error_max_turns"}}],
+    )
+    with pytest.raises(RuntimeError, match="max_turns"):
+        run("go")
+
+
+def test_an_agent_run_that_goes_silent_is_killed(monkeypatch):
+    class Silent(FakeAgentCli):
+        def write(self, text):
+            self.sent.append(text)
+
+    made = []
+
+    def popen(argv, **kw):
+        made.append(Silent(argv, tools=TOOLS, replies=[], **kw))
+        return made[-1]
+
+    monkeypatch.setattr(claude_cli.os, "killpg", lambda *a: made[-1].kill())
+    monkeypatch.setattr(claude_cli.os, "getpgid", lambda pid: pid)
+    with pytest.raises(TimeoutError):
+        claude_cli.claude_cli_agent("go", popen=popen, timeout=0.2)
+    assert made[0].closed
