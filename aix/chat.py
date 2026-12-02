@@ -459,7 +459,11 @@ def _within_output_limit(kwargs: dict) -> dict:
     the request outright (OpenAI: "max_tokens is too large"). Warns once.
     """
     limit = max_output_tokens(kwargs.get("model") or "")
-    over = [k for k in _OUTPUT_CAP_KEYS if limit and _as_int(kwargs.get(k)) and kwargs[k] > limit]
+    over = [
+        k
+        for k in _OUTPUT_CAP_KEYS
+        if limit and _as_int(kwargs.get(k)) and kwargs[k] > limit
+    ]
     if not over:
         return kwargs
     for k in over:
