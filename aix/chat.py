@@ -444,7 +444,7 @@ def max_output_tokens(model: str) -> Optional[int]:
     table = _litellm_attr("model_cost") or {}
     # Keys are bare ("gpt-4o-mini") or prefixed ("gemini/gemini-3-flash").
     # (Read the table, not get_model_info, which prints a banner for unknown models.)
-    for key in (model, model.split("/", 1)[-1]):
+    for key in dict.fromkeys((model, model.split("/", 1)[-1], model.rsplit("/", 1)[-1])):
         entry = table.get(key)
         if isinstance(entry, Mapping):
             return _as_int(entry.get("max_output_tokens"))
@@ -475,11 +475,61 @@ def _within_output_limit(kwargs: dict) -> dict:
     return {**kwargs, **{k: limit for k in over}}
 
 
+_RESPONSES_ROUTE = "openai/responses/"
+
+
+def _is_openai_model(model: str) -> bool:
+    """Whether ``model`` is served by OpenAI ("openai/..." or a bare name
+    LiteLLM's model table lists under the openai provider).
+
+    >>> _is_openai_model("openai/gpt-5.4-mini"), _is_openai_model("gemini/x")
+    (True, False)
+    """
+    if model.startswith("openai/"):
+        return True
+    if "/" in model:
+        return False
+    entry = (_litellm_attr("model_cost") or {}).get(model)
+    return isinstance(entry, Mapping) and entry.get("litellm_provider") == "openai"
+
+
+def _via_responses_if_needed(kwargs: dict) -> dict:
+    """``kwargs`` with an OpenAI model sent through the Responses endpoint when
+    it is given function tools and a reasoning effort.
+
+    OpenAI's chat-completions endpoint refuses that combination for its
+    reasoning models ("Function tools with reasoning_effort are not supported
+    ... use /v1/responses"), and LiteLLM bridges a chat call to the Responses
+    endpoint when the model is named ``openai/responses/<model>``. Messages,
+    tool calls and usage keep the chat shape, so callers see no difference.
+
+    >>> _via_responses_if_needed(
+    ...     {"model": "openai/gpt-5.4-mini", "tools": [{}], "reasoning_effort": "low"}
+    ... )["model"]
+    'openai/responses/gpt-5.4-mini'
+    >>> _via_responses_if_needed({"model": "openai/gpt-5.4-mini", "tools": [{}]})["model"]
+    'openai/gpt-5.4-mini'
+    """
+    model = kwargs.get("model") or ""
+    effort = kwargs.get("reasoning_effort")
+    if (
+        not kwargs.get("tools")
+        or effort in (None, "none")
+        or model.startswith(_RESPONSES_ROUTE)
+        or not _is_openai_model(model)
+    ):
+        return kwargs
+    name = model.split("/", 1)[-1] if model.startswith("openai/") else model
+    return {**kwargs, "model": _RESPONSES_ROUTE + name}
+
+
 def _require_completion():
     """Resolve litellm's ``completion`` or raise an install hint.
 
-    The function returned lowers an output cap that is above the model's
-    limit (see :func:`_within_output_limit`) before calling LiteLLM.
+    The function returned sends an OpenAI model given tools and a reasoning
+    effort through the Responses endpoint (see :func:`_via_responses_if_needed`)
+    and lowers an output cap that is above the model's limit (see
+    :func:`_within_output_limit`) before calling LiteLLM.
     """
     completion = _completion()
     if completion is None:
@@ -490,7 +540,7 @@ def _require_completion():
 
     @wraps(completion)
     def capped_completion(**kwargs):
-        return completion(**_within_output_limit(kwargs))
+        return completion(**_within_output_limit(_via_responses_if_needed(kwargs)))
 
     return capped_completion
 
