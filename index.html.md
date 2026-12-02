@@ -355,6 +355,27 @@ v1 = cache.embed("hello")  # API call
 v2 = cache.embed("hello")  # From cache
 ```
 
+### 2b. Tools: a model that calls your Python functions
+
+`run_with_tools` sends a prompt with a schema for each function (read from its signature and docstring), runs every call the model asks for, sends the results back, and repeats until the model answers. `python_tool()` is a ready-made local Python interpreter, with this environment’s packages importable and no API keys in its environment. Each program is stopped past a wall-clock timeout (60 s) and a memory cap (2 GB, and `RLIMIT_AS` on Linux), together with anything it started. It runs model-written code on your machine: it is not a sandbox.
+
+<!-- wads-docs: skip needs a provider API key -->
+```python
+from aix import run_with_tools, python_tool
+
+def word_count(text: str) -> int:
+    """Count the words in a text."""
+    return len(text.split())
+
+run = run_with_tools("How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini")
+run.text, run.stop, run.turns, run.usage   # the answer, why it stopped, model calls, summed tokens
+run.calls                                  # every ToolCall(name, arguments, result)
+
+run = run_with_tools("What is the 30th Fibonacci number? Compute it.", [python_tool(max_memory_mb=1024)],
+                     model="gemini/gemini-3.1-flash-lite", max_turns=10,
+                     keep_going=lambda r: r.usage.total_tokens < 200_000)
+```
+
 ### 3. Prompt-Based Functions
 
 Transform natural language prompts into reusable Python functions:

@@ -1,4 +1,4 @@
-> built 2026-12-02 08:25 UTC from 3b60933 (master) · aix 0.0.72. Details: build_info.json
+> built 2026-12-02 08:43 UTC from 00da49a (master) · aix 0.0.73. Details: build_info.json
 
 # index.html.md
 
@@ -357,6 +357,27 @@ from aix import EmbeddingCache
 cache = EmbeddingCache()
 v1 = cache.embed("hello")  # API call
 v2 = cache.embed("hello")  # From cache
+```
+
+### 2b. Tools: a model that calls your Python functions
+
+`run_with_tools` sends a prompt with a schema for each function (read from its signature and docstring), runs every call the model asks for, sends the results back, and repeats until the model answers. `python_tool()` is a ready-made local Python interpreter, with this environment’s packages importable and no API keys in its environment. Each program is stopped past a wall-clock timeout (60 s) and a memory cap (2 GB, and `RLIMIT_AS` on Linux), together with anything it started. It runs model-written code on your machine: it is not a sandbox.
+
+<!-- wads-docs: skip needs a provider API key -->
+```python
+from aix import run_with_tools, python_tool
+
+def word_count(text: str) -> int:
+    """Count the words in a text."""
+    return len(text.split())
+
+run = run_with_tools("How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini")
+run.text, run.stop, run.turns, run.usage   # the answer, why it stopped, model calls, summed tokens
+run.calls                                  # every ToolCall(name, arguments, result)
+
+run = run_with_tools("What is the 30th Fibonacci number? Compute it.", [python_tool(max_memory_mb=1024)],
+                     model="gemini/gemini-3.1-flash-lite", max_turns=10,
+                     keep_going=lambda r: r.usage.total_tokens < 200_000)
 ```
 
 ### 3. Prompt-Based Functions
@@ -3508,7 +3529,7 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 | [`ask`](_autosummary/aix.html.md#aix.ask)(question[, model])                             | Ask a single question and get an answer.                                                                             |
 | [`sample`](_autosummary/aix.html.md#aix.sample)(prompt, \*, n[, temperature, seed, ...])    | Draw `n` answers to `prompt`, each with its finish reason and usage.                                                 |
 | [`run_with_tools`](_autosummary/aix.html.md#aix.run_with_tools)(prompt, tools, \*[, model, ...])    | Send `prompt` with `tools`, run the calls the model asks for, repeat.                                                |
-| [`python_tool`](_autosummary/aix.html.md#aix.python_tool)(\*[, cwd, timeout, python, env, ...])  | A `run_python(code)` tool: runs a Python 3 program in a subprocess.                                                  |
+| [`python_tool`](_autosummary/aix.html.md#aix.python_tool)(\*[, cwd, timeout, ...])               | A `run_python(code)` tool: runs a Python 3 program in a subprocess.                                                  |
 | [`tool_schema`](_autosummary/aix.html.md#aix.tool_schema)(func, \*[, name])                      | The OpenAI-style `{"type": "function", ...}` schema of `func`.                                                       |
 | [`supports`](_autosummary/aix.html.md#aix.supports)(model, param)                             | Whether `model` is known to accept `param` -- i.e. whether LiteLLM *forwards* it to the provider for this model.     |
 | [`supported_params`](_autosummary/aix.html.md#aix.supported_params)([model])                          | The OpenAI-style parameters LiteLLM says `model` accepts.                                                            |
@@ -6139,23 +6160,32 @@ This is an explicit alias for prompt_func without output_schema.
 True
 ```
 
-### aix.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+### aix.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+    (`None`: no cap). Checked every `poll_seconds`; on Linux the
+    address space is also capped (`RLIMIT_AS`), so an allocation past
+    it fails at once with `MemoryError`.
   * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
     reaches it).
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+  * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-Not a sandbox: the code runs as you, on this machine.
+A stopped program’s result starts with `"Error: the program"` and says
+which limit it hit, so the model can change its approach (and a caller can
+count such calls). Not a sandbox: the code runs as you, on this machine;
+the limits keep a runaway program (`permutations` of 26 letters…) from
+taking the machine down, nothing more.
 
 ```pycon
 >>> run_python = python_tool(timeout=30)
@@ -7856,10 +7886,10 @@ importable. It runs model-written code on this machine: it is not a sandbox.
 
 ### Functions
 
-| [`python_tool`](_autosummary/aix.tools.html.md#aix.tools.python_tool)(\*[, cwd, timeout, python, env, ...])   | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
-|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`run_with_tools`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...])     | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
-| [`tool_schema`](_autosummary/aix.tools.html.md#aix.tools.tool_schema)(func, \*[, name])                       | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
+| [`python_tool`](_autosummary/aix.tools.html.md#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`run_with_tools`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
+| [`tool_schema`](_autosummary/aix.tools.html.md#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
 
 ### Classes
 
@@ -7885,23 +7915,32 @@ The outcome of [`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
-### aix.tools.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+    (`None`: no cap). Checked every `poll_seconds`; on Linux the
+    address space is also capped (`RLIMIT_AS`), so an allocation past
+    it fails at once with `MemoryError`.
   * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
     reaches it).
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+  * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-Not a sandbox: the code runs as you, on this machine.
+A stopped program’s result starts with `"Error: the program"` and says
+which limit it hit, so the model can change its approach (and a caller can
+count such calls). Not a sandbox: the code runs as you, on this machine;
+the limits keep a runaway program (`permutations` of 26 letters…) from
+taking the machine down, nothing more.
 
 ```pycon
 >>> run_python = python_tool(timeout=30)
@@ -8648,18 +8687,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-02 08:25 UTC** from commit <a href="https://github.com/addaix/aix/commit/3b609333558c12d4565860237eed4029f5e99594"><code>3b60933</code></a> on branch <code>master</code>, for **aix 0.0.72** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 08:43 UTC** from commit <a href="https://github.com/addaix/aix/commit/00da49abf32273ce45368bb06e52271932b5f682"><code>00da49a</code></a> on branch <code>master</code>, for **aix 0.0.73** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.72) is behind the latest release on PyPI (0.0.73): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.73) is behind the latest release on PyPI (0.0.74): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/3b609333558c12d4565860237eed4029f5e99594"><code>3b609333558c12d4565860237eed4029f5e99594</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/00da49abf32273ce45368bb06e52271932b5f682"><code>00da49abf32273ce45368bb06e52271932b5f682</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8670,9 +8709,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46840763576">46840763576</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46843474725">46843474725</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>3b609333558c12d4565860237eed4029f5e99594</code> (in the history of the built commit) |
+| Event commit | <code>00da49abf32273ce45368bb06e52271932b5f682</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8697,13 +8736,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.73/">0.0.73</a>, newer than the documented version (0.0.72).
+Latest release: <a href="https://pypi.org/project/aix/0.0.74/">0.0.74</a>, newer than the documented version (0.0.73).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 3b609333558c12d4565860237eed4029f5e99594
+git checkout 00da49abf32273ce45368bb06e52271932b5f682
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -22,10 +22,10 @@ importable. It runs model-written code on this machine: it is not a sandbox.
 
 ### Functions
 
-| [`python_tool`](#aix.tools.python_tool)(\*[, cwd, timeout, python, env, ...])   | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
-|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`run_with_tools`](#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...])     | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
-| [`tool_schema`](#aix.tools.tool_schema)(func, \*[, name])                       | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
+| [`python_tool`](#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`run_with_tools`](#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
+| [`tool_schema`](#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
 
 ### Classes
 
@@ -51,23 +51,32 @@ The outcome of [`run_with_tools()`](#aix.tools.run_with_tools).
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
-### aix.tools.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+    (`None`: no cap). Checked every `poll_seconds`; on Linux the
+    address space is also capped (`RLIMIT_AS`), so an allocation past
+    it fails at once with `MemoryError`.
   * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
     reaches it).
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+  * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-Not a sandbox: the code runs as you, on this machine.
+A stopped program’s result starts with `"Error: the program"` and says
+which limit it hit, so the model can change its approach (and a caller can
+count such calls). Not a sandbox: the code runs as you, on this machine;
+the limits keep a runaway program (`permutations` of 26 letters…) from
+taking the machine down, nothing more.
 
 ```pycon
 >>> run_python = python_tool(timeout=30)
