@@ -444,7 +444,9 @@ def max_output_tokens(model: str) -> Optional[int]:
     table = _litellm_attr("model_cost") or {}
     # Keys are bare ("gpt-4o-mini") or prefixed ("gemini/gemini-3-flash").
     # (Read the table, not get_model_info, which prints a banner for unknown models.)
-    for key in dict.fromkeys((model, model.split("/", 1)[-1], model.rsplit("/", 1)[-1])):
+    for key in dict.fromkeys(
+        (model, model.split("/", 1)[-1], model.rsplit("/", 1)[-1])
+    ):
         entry = table.get(key)
         if isinstance(entry, Mapping):
             return _as_int(entry.get("max_output_tokens"))
