@@ -1,4 +1,4 @@
-> built 2026-12-02 10:26 UTC from fc9979d (master) · aix 0.0.75. Details: build_info.json
+> built 2026-12-02 15:48 UTC from 9d44ec6 (master) · aix 0.0.76. Details: build_info.json
 
 # index.html.md
 
@@ -32,6 +32,8 @@ pip install "aix[all]"        # all optional backends
 ```
 
 With a Claude subscription and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code/setup) installed, `chat("...", model="claude-cli/haiku")` (or `sonnet`, `opus`) runs the prompt through `claude -p` with no API key. The CLI has no sampling controls, so `temperature`, `max_tokens`, `stream` and the like raise `ValueError`; the cost it reports is `claude_cli_cost(complete(...))`.
+
+For a run that needs tools, `aix.claude_cli.claude_cli_agent(prompt, model="claude-cli/sonnet", mcp_servers={...})` starts the same CLI as an agent that has only the tools of the MCP servers you pass (no shell, no file access, no web, no connector of the signed-in account unless you list a built-in tool), with limits on turns, spend and time. With `expect_tools=[...]` the tool list the CLI reports is checked before your prompt is sent, which is what you want when the prompt holds text you do not trust. It returns the final text, the tool calls made, the number of turns, the token counts and the reported cost; a run stopped by a limit raises `AgentStopped`, which carries what the run had already done.
 
 ## Quick Start
 
@@ -2814,19 +2816,94 @@ the keychain read that finds the subscription login; the call runs in a fresh pr
 temporary folder with
 no tools, MCP servers, slash commands or session persistence.
 
+A run that needs tools is [`claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent): the same CLI with a set of tools you
+name (the tools of MCP servers you pass, built-in tools only on request), limits on
+turns, spend and time, and the tool list the run really had, which can be checked
+before the prompt is sent:
+
+```default
+>>> run = claude_cli_agent(
+...     "Summarise today's notes.",
+...     model="claude-cli/sonnet",
+...     mcp_servers={"notes": {"command": "python", "args": ["notes_server.py"]}},
+...     expect_tools=["mcp__notes__search", "mcp__notes__save_summary"],
+... )
+>>> run.text, run.num_turns, run.cost_usd
+```
+
 ### Module Attributes
 
-| [`UNSUPPORTED_PARAMS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.UNSUPPORTED_PARAMS)   | refused, not dropped.   |
-|-----------------------------------------------------------------------|-------------------------|
+| [`UNSUPPORTED_PARAMS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.UNSUPPORTED_PARAMS)   | refused, not dropped.                                                                                                          |
+|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`HANDSHAKE_PROMPT`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.HANDSHAKE_PROMPT)     | it carries nothing of the caller's, so the tool list can be read from the CLI's `system/init` event before the prompt is sent. |
 
 ### Functions
 
-| [`check_claude_cli`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.check_claude_cli)()                              | Raise `RuntimeError` with an install hint when `claude` is not on PATH.                                                                                                                                            |
-|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`claude_cli_complete`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_complete)(messages, \*, model[, ...]) | Run `messages` through `claude -p` and return an [`aix.chat.Completion`](_autosummary/aix.html.md#aix.Completion).                                                                              |
-| [`claude_cli_cost`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_cost)(completion)                     | The cost in USD the CLI reported for `completion` (notional on a subscription).                                                                                                                                    |
-| [`is_claude_cli_model`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.is_claude_cli_model)(model)                      | Whether `model` names this backend.                                                                                                                                                                                |
-| [`refuse_unsupported`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.refuse_unsupported)(\*\*params)                  | Raise `ValueError` for any set parameter the CLI cannot honour: the named sampling controls, an `api_key`, and any other keyword (`top_p`, `stop`, `tools`...), which would otherwise be dropped in silence (#91). |
+| [`check_claude_cli`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.check_claude_cli)()                                 | Raise `RuntimeError` with an install hint when `claude` is not on PATH.                                                                                                                                            |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`claude_cli_agent`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent)(prompt, \*, model[, system, ...]) | Run `prompt` as an agent through `claude -p`, with only the tools you name.                                                                                                                                        |
+| [`claude_cli_complete`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_complete)(messages, \*, model[, ...])    | Run `messages` through `claude -p` and return an [`aix.chat.Completion`](_autosummary/aix.html.md#aix.Completion).                                                                              |
+| [`claude_cli_cost`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_cost)(completion)                        | The cost in USD the CLI reported for `completion` (notional on a subscription).                                                                                                                                    |
+| [`is_claude_cli_model`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.is_claude_cli_model)(model)                         | Whether `model` names this backend.                                                                                                                                                                                |
+| [`refuse_unsupported`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.refuse_unsupported)(\*\*params)                     | Raise `ValueError` for any set parameter the CLI cannot honour: the named sampling controls, an `api_key`, and any other keyword (`top_p`, `stop`, `tools`...), which would otherwise be dropped in silence (#91). |
+
+### Classes
+
+| [`AgentRun`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentRun)([text, tools, tool_calls, ...])   | What one [`claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent) run did.   |
+|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
+
+### Exceptions
+
+| [`AgentStopped`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentStopped)(message, \*, reason, run)         | The run ended without completing: a limit, a CLI error, a lost process.   |
+|-------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`AgentTimeout`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentTimeout)(message, \*, reason, run)         | The run did not finish within `timeout` seconds; it was killed.           |
+| [`ToolListError`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.ToolListError)(message, \*, prompt_sent, tools) | A checked run's tools are not the expected ones; the run was stopped.     |
+
+### *class* aix.claude_cli.AgentRun(text='', tools=(), tool_calls=(), num_turns=0, cost_usd=0.0, usage=dict(), duration_s=0.0, permission_denials=(), raw=dict())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one [`claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent) run did.
+
+`tools` is every tool the CLI reported for the run (MCP tools and built-in ones);
+`tool_calls` the calls the model made for the prompt, in order
+(`{"name", "input"}`); `num_turns` and `usage` (token counts) are the
+prompt’s; `cost_usd` is what the CLI estimates for the whole process at list
+price (notional on a subscription), the check’s first message included; `raw` is
+the final result event (empty when the run was stopped before one).
+
+### *exception* aix.claude_cli.AgentStopped(message, , reason, run)
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+The run ended without completing: a limit, a CLI error, a lost process.
+
+`reason` says which (`timeout`, `max_turns`, `budget_exhausted`, the CLI’s
+own word otherwise); `run` is what had happened by then, tool calls included, so
+a caller can tell what the agent already did.
+
+### *exception* aix.claude_cli.AgentTimeout(message, , reason, run)
+
+Bases: [`AgentStopped`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentStopped), [`TimeoutError`](https://docs.python.org/3/builtins/exceptions.html#TimeoutError)
+
+The run did not finish within `timeout` seconds; it was killed.
+
+### aix.claude_cli.HANDSHAKE_PROMPT *= 'Reply with the single word READY.'*
+
+it carries nothing of the caller’s, so the tool
+list can be read from the CLI’s `system/init` event before the prompt is sent.
+
+* **Type:**
+  The first message of a checked run
+
+### *exception* aix.claude_cli.ToolListError(message, , prompt_sent, tools)
+
+Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+A checked run’s tools are not the expected ones; the run was stopped.
+
+`prompt_sent` is `False` when the difference was found before the caller’s
+prompt was written (the usual case), `True` when the tool list changed after it.
 
 ### aix.claude_cli.UNSUPPORTED_PARAMS *= ('temperature', 'max_tokens', 'seed', 'response_format', 'response_schema')*
 
@@ -2841,6 +2918,36 @@ Raise `RuntimeError` with an install hint when `claude` is not on PATH.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, popen=None)
+
+Run `prompt` as an agent through `claude -p`, with only the tools you name.
+
+`model` is `"claude-cli/<name>"`. The run gets the tools of `mcp_servers`
+(`{name: {"command", "args", "env"}}`, the `mcpServers` table of an MCP config)
+and the `builtin_tools` you list (none by default: no shell, no file access, no
+web). It runs in a fresh private folder, and nothing else is loaded: no user
+settings, hooks, plugins, slash commands or MCP servers configured elsewhere, and
+no connector of the signed-in account. `allowed_tools` are the permission rules
+(default: `expect_tools` when given, else every tool of each server and each
+built-in tool listed); a call outside them is denied, never asked about, and
+reported in `permission_denials`.
+
+`expect_tools` makes the run **checked**: a first message that carries nothing of
+yours is sent, the tool list the CLI reports is compared with `expect_tools`, and
+only when they are the same set is `prompt` sent. A different list, or no list
+at all, stops the run with [`ToolListError`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.ToolListError). Use it when the prompt holds text
+you do not trust. The servers’ own code is yours to trust: the check covers which
+tools the model can call, not what a tool does.
+
+Limits: `max_turns` (per message), `max_budget_usd` (the CLI’s own estimate, for
+the whole process) and `timeout` seconds for the whole run. A run that does not
+complete raises [`AgentStopped`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentStopped) ([`AgentTimeout`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentTimeout) for the time limit,
+after the CLI and its servers are killed), which carries what the run had done.
+`popen` is the `subprocess.Popen` seam.
+
+* **Return type:**
+  [`AgentRun`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentRun)
 
 ### aix.claude_cli.claude_cli_complete(messages, , model, timeout=600, cwd=None, extra_args=(), runner=None)
 
@@ -8727,18 +8834,16 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-02 10:26 UTC** from commit <a href="https://github.com/addaix/aix/commit/fc9979de2a6e667cd6f497989bbe29dca8c8e750"><code>fc9979d</code></a> on branch <code>master</code>, for **aix 0.0.75** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 15:48 UTC** from commit <a href="https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88"><code>9d44ec6</code></a> on branch <code>master</code>, for **aix 0.0.76** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.75) is behind the latest release on PyPI (0.0.76): `pip install aix` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/fc9979de2a6e667cd6f497989bbe29dca8c8e750"><code>fc9979de2a6e667cd6f497989bbe29dca8c8e750</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88"><code>9d44ec64c0d74b144c94743fbffcd672db197a88</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8749,9 +8854,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46860687884">46860687884</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46918618592">46918618592</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>fc9979de2a6e667cd6f497989bbe29dca8c8e750</code> (in the history of the built commit) |
+| Event commit | <code>9d44ec64c0d74b144c94743fbffcd672db197a88</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8776,13 +8881,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.76/">0.0.76</a>, newer than the documented version (0.0.75).
+Latest release: <a href="https://pypi.org/project/aix/0.0.76/">0.0.76</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout fc9979de2a6e667cd6f497989bbe29dca8c8e750
+git checkout 9d44ec64c0d74b144c94743fbffcd672db197a88
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

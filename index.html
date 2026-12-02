@@ -301,6 +301,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"aix[
 </pre></div>
 </div>
 <p>With a Claude subscription and the <a class="reference external" href="https://docs.claude.com/en/docs/claude-code/setup">Claude Code CLI</a> installed, <code class="docutils literal notranslate"><span class="pre">chat(&quot;...&quot;,</span> <span class="pre">model=&quot;claude-cli/haiku&quot;)</span></code> (or <code class="docutils literal notranslate"><span class="pre">sonnet</span></code>, <code class="docutils literal notranslate"><span class="pre">opus</span></code>) runs the prompt through <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> with no API key. The CLI has no sampling controls, so <code class="docutils literal notranslate"><span class="pre">temperature</span></code>, <code class="docutils literal notranslate"><span class="pre">max_tokens</span></code>, <code class="docutils literal notranslate"><span class="pre">stream</span></code> and the like raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>; the cost it reports is <code class="docutils literal notranslate"><span class="pre">claude_cli_cost(complete(...))</span></code>.</p>
+<p>For a run that needs tools, <code class="docutils literal notranslate"><span class="pre">aix.claude_cli.claude_cli_agent(prompt,</span> <span class="pre">model=&quot;claude-cli/sonnet&quot;,</span> <span class="pre">mcp_servers={...})</span></code> starts the same CLI as an agent that has only the tools of the MCP servers you pass (no shell, no file access, no web, no connector of the signed-in account unless you list a built-in tool), with limits on turns, spend and time. With <code class="docutils literal notranslate"><span class="pre">expect_tools=[...]</span></code> the tool list the CLI reports is checked before your prompt is sent, which is what you want when the prompt holds text you do not trust. It returns the final text, the tool calls made, the number of turns, the token counts and the reported cost; a run stopped by a limit raises <code class="docutils literal notranslate"><span class="pre">AgentStopped</span></code>, which carries what the run had already done.</p>
 </section>
 <section id="quick-start">
 <h2>Quick Start<a class="headerlink" href="#quick-start" title="Link to this heading">¶</a></h2>
@@ -1175,7 +1176,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 10:26 UTC from <a href="https://github.com/addaix/aix/commit/fc9979de2a6e667cd6f497989bbe29dca8c8e750">fc9979d</a> (master) · aix 0.0.75 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 15:48 UTC from <a href="https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88">9d44ec6</a> (master) · aix 0.0.76 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -1294,7 +1295,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=459b887d"></script>
+</div><script src="_static/documentation_options.js?v=652a1296"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>
