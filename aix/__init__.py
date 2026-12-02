@@ -79,6 +79,7 @@ from aix.chat import (
     ChatSession,
 )
 from aix.sampling import sample, Sample, Samples, SamplingError
+from aix.tools import run_with_tools, python_tool, tool_schema, ToolRun, ToolCall
 from aix.structured import ResponseSchema, SchemaValidationError
 from aix.capabilities import supports, supported_params
 from aix.embeddings import (
@@ -198,6 +199,12 @@ __all__ = [
     "Samples",
     "SamplingError",
     "ResponseSchema",
+    # Tools (a model calling Python functions)
+    "run_with_tools",
+    "python_tool",
+    "tool_schema",
+    "ToolRun",
+    "ToolCall",
     "SchemaValidationError",
     "supports",
     "supported_params",
