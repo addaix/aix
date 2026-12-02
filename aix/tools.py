@@ -395,7 +395,10 @@ def python_tool(
         proc = subprocess.Popen(
             argv,
             cwd=folder,
-            env={**disposable_marker(), **base_env},  # the pid of the process running it
+            env={
+                **disposable_marker(),
+                **base_env,
+            },  # the pid of the process running it
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
