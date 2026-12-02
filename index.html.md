@@ -363,17 +363,30 @@ v2 = cache.embed("hello")  # From cache
 ```python
 from aix import run_with_tools, python_tool
 
+
 def word_count(text: str) -> int:
     """Count the words in a text."""
     return len(text.split())
 
-run = run_with_tools("How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini")
-run.text, run.stop, run.turns, run.usage   # the answer, why it stopped, model calls, summed tokens
-run.calls                                  # every ToolCall(name, arguments, result)
 
-run = run_with_tools("What is the 30th Fibonacci number? Compute it.", [python_tool(max_memory_mb=1024)],
-                     model="gemini/gemini-3.1-flash-lite", max_turns=10,
-                     keep_going=lambda r: r.usage.total_tokens < 200_000)
+run = run_with_tools(
+    "How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini"
+)
+(
+    run.text,
+    run.stop,
+    run.turns,
+    run.usage,
+)  # the answer, why it stopped, model calls, summed tokens
+run.calls  # every ToolCall(name, arguments, result)
+
+run = run_with_tools(
+    "What is the 30th Fibonacci number? Compute it.",
+    [python_tool(max_memory_mb=1024)],
+    model="gemini/gemini-3.1-flash-lite",
+    max_turns=10,
+    keep_going=lambda r: r.usage.total_tokens < 200_000,
+)
 ```
 
 ### 3. Prompt-Based Functions

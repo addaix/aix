@@ -1,4 +1,4 @@
-> built 2026-12-02 08:43 UTC from 00da49a (master) · aix 0.0.73. Details: build_info.json
+> built 2026-12-02 09:42 UTC from c4b6500 (master) · aix 0.0.74. Details: build_info.json
 
 # index.html.md
 
@@ -367,17 +367,30 @@ v2 = cache.embed("hello")  # From cache
 ```python
 from aix import run_with_tools, python_tool
 
+
 def word_count(text: str) -> int:
     """Count the words in a text."""
     return len(text.split())
 
-run = run_with_tools("How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini")
-run.text, run.stop, run.turns, run.usage   # the answer, why it stopped, model calls, summed tokens
-run.calls                                  # every ToolCall(name, arguments, result)
 
-run = run_with_tools("What is the 30th Fibonacci number? Compute it.", [python_tool(max_memory_mb=1024)],
-                     model="gemini/gemini-3.1-flash-lite", max_turns=10,
-                     keep_going=lambda r: r.usage.total_tokens < 200_000)
+run = run_with_tools(
+    "How many words in 'to be or not to be'?", [word_count], model="gpt-4o-mini"
+)
+(
+    run.text,
+    run.stop,
+    run.turns,
+    run.usage,
+)  # the answer, why it stopped, model calls, summed tokens
+run.calls  # every ToolCall(name, arguments, result)
+
+run = run_with_tools(
+    "What is the 30th Fibonacci number? Compute it.",
+    [python_tool(max_memory_mb=1024)],
+    model="gemini/gemini-3.1-flash-lite",
+    max_turns=10,
+    keep_going=lambda r: r.usage.total_tokens < 200_000,
+)
 ```
 
 ### 3. Prompt-Based Functions
@@ -6175,7 +6188,9 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
-    reaches it).
+    reaches it). `disposable_marker()` is added either way, marking
+    the program for a machine-wide memory guard; on Linux the program
+    also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**
@@ -7884,18 +7899,34 @@ schema is read from the signature and the docstring, so no decorator is needed.
 a code-execution sandbox gives a hosted model), with your own packages
 importable. It runs model-written code on this machine: it is not a sandbox.
 
+### Module Attributes
+
+| [`MARKER_ENV`](_autosummary/aix.tools.html.md#aix.tools.MARKER_ENV)   | The environment variable that marks a program as disposable for a machine-wide memory guard, which may then stop it without asking when memory runs short.   |
+|---------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`python_tool`](_autosummary/aix.tools.html.md#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
-|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`run_with_tools`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
-| [`tool_schema`](_autosummary/aix.tools.html.md#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
+| [`disposable_marker`](_autosummary/aix.tools.html.md#aix.tools.disposable_marker)()                             | `{MARKER_ENV: "disposable:<this process's pid>"}`, for a child's environment.   |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`python_tool`](_autosummary/aix.tools.html.md#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.             |
+| [`run_with_tools`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat.           |
+| [`tool_schema`](_autosummary/aix.tools.html.md#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.                  |
 
 ### Classes
 
 | [`ToolCall`](_autosummary/aix.tools.html.md#aix.tools.ToolCall)(name, arguments, result)               | One call the model asked for, and what it got back.                               |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 | [`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)([text, stop, turns, usage, calls, ...]) | The outcome of [`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools). |
+
+### aix.tools.MARKER_ENV *= 'MEM_GUARD'*
+
+The environment variable that marks a program as disposable for a machine-wide
+memory guard, which may then stop it without asking when memory runs short. Every
+program `python_tool` runs gets `MEM_GUARD=disposable:<pid>`, `<pid>` being
+the process that runs it: by convention a process is disposable while it, or a
+process above it, carries the marker and the process the marker names is still
+above it (so the mark does not spread to a server the program happens to start).
+Pass `env={..., "MEM_GUARD": ""}` to opt a tool out.
 
 ### *class* aix.tools.ToolCall(name, arguments, result)
 
@@ -7915,6 +7946,13 @@ The outcome of [`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
+### aix.tools.disposable_marker()
+
+`{MARKER_ENV: "disposable:<this process's pid>"}`, for a child’s environment.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
@@ -7930,7 +7968,9 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
-    reaches it).
+    reaches it). [`disposable_marker()`](_autosummary/aix.tools.html.md#aix.tools.disposable_marker) is added either way, marking
+    the program for a machine-wide memory guard; on Linux the program
+    also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**
@@ -8687,18 +8727,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-02 08:43 UTC** from commit <a href="https://github.com/addaix/aix/commit/00da49abf32273ce45368bb06e52271932b5f682"><code>00da49a</code></a> on branch <code>master</code>, for **aix 0.0.73** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 09:42 UTC** from commit <a href="https://github.com/addaix/aix/commit/c4b650022f7e1fba46d189547200923e1aaba54d"><code>c4b6500</code></a> on branch <code>master</code>, for **aix 0.0.74** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.73) is behind the latest release on PyPI (0.0.74): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.74) is behind the latest release on PyPI (0.0.75): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/00da49abf32273ce45368bb06e52271932b5f682"><code>00da49abf32273ce45368bb06e52271932b5f682</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/c4b650022f7e1fba46d189547200923e1aaba54d"><code>c4b650022f7e1fba46d189547200923e1aaba54d</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8709,9 +8749,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46843474725">46843474725</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46853275906">46853275906</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>00da49abf32273ce45368bb06e52271932b5f682</code> (in the history of the built commit) |
+| Event commit | <code>c4b650022f7e1fba46d189547200923e1aaba54d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8736,13 +8776,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.74/">0.0.74</a>, newer than the documented version (0.0.73).
+Latest release: <a href="https://pypi.org/project/aix/0.0.75/">0.0.75</a>, newer than the documented version (0.0.74).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 00da49abf32273ce45368bb06e52271932b5f682
+git checkout c4b650022f7e1fba46d189547200923e1aaba54d
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

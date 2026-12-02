@@ -2731,7 +2731,9 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
-    reaches it).
+    reaches it). `disposable_marker()` is added either way, marking
+    the program for a machine-wide memory guard; on Linux the program
+    also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**

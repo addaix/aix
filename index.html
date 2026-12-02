@@ -658,17 +658,30 @@ store lives in your user app-config folder — never in the repo.</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_with_tools</span><span class="p">,</span> <span class="n">python_tool</span>
 
+
 <span class="k">def</span><span class="w"> </span><span class="nf">word_count</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Count the words in a text."""</span>
     <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
 
-<span class="n">run</span> <span class="o">=</span> <span class="n">run_with_tools</span><span class="p">(</span><span class="s2">"How many words in 'to be or not to be'?"</span><span class="p">,</span> <span class="p">[</span><span class="n">word_count</span><span class="p">],</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-4o-mini"</span><span class="p">)</span>
-<span class="n">run</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">turns</span><span class="p">,</span> <span class="n">run</span><span class="o">.</span><span class="n">usage</span>   <span class="c1"># the answer, why it stopped, model calls, summed tokens</span>
-<span class="n">run</span><span class="o">.</span><span class="n">calls</span>                                  <span class="c1"># every ToolCall(name, arguments, result)</span>
 
-<span class="n">run</span> <span class="o">=</span> <span class="n">run_with_tools</span><span class="p">(</span><span class="s2">"What is the 30th Fibonacci number? Compute it."</span><span class="p">,</span> <span class="p">[</span><span class="n">python_tool</span><span class="p">(</span><span class="n">max_memory_mb</span><span class="o">=</span><span class="mi">1024</span><span class="p">)],</span>
-                     <span class="n">model</span><span class="o">=</span><span class="s2">"gemini/gemini-3.1-flash-lite"</span><span class="p">,</span> <span class="n">max_turns</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
-                     <span class="n">keep_going</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">total_tokens</span> <span class="o">&lt;</span> <span class="mi">200_000</span><span class="p">)</span>
+<span class="n">run</span> <span class="o">=</span> <span class="n">run_with_tools</span><span class="p">(</span>
+    <span class="s2">"How many words in 'to be or not to be'?"</span><span class="p">,</span> <span class="p">[</span><span class="n">word_count</span><span class="p">],</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-4o-mini"</span>
+<span class="p">)</span>
+<span class="p">(</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">stop</span><span class="p">,</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">turns</span><span class="p">,</span>
+    <span class="n">run</span><span class="o">.</span><span class="n">usage</span><span class="p">,</span>
+<span class="p">)</span>  <span class="c1"># the answer, why it stopped, model calls, summed tokens</span>
+<span class="n">run</span><span class="o">.</span><span class="n">calls</span>  <span class="c1"># every ToolCall(name, arguments, result)</span>
+
+<span class="n">run</span> <span class="o">=</span> <span class="n">run_with_tools</span><span class="p">(</span>
+    <span class="s2">"What is the 30th Fibonacci number? Compute it."</span><span class="p">,</span>
+    <span class="p">[</span><span class="n">python_tool</span><span class="p">(</span><span class="n">max_memory_mb</span><span class="o">=</span><span class="mi">1024</span><span class="p">)],</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"gemini/gemini-3.1-flash-lite"</span><span class="p">,</span>
+    <span class="n">max_turns</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+    <span class="n">keep_going</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">total_tokens</span> <span class="o">&lt;</span> <span class="mi">200_000</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -1162,7 +1175,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 08:43 UTC from <a href="https://github.com/addaix/aix/commit/00da49abf32273ce45368bb06e52271932b5f682">00da49a</a> (master) · aix 0.0.73 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-02 09:42 UTC from <a href="https://github.com/addaix/aix/commit/c4b650022f7e1fba46d189547200923e1aaba54d">c4b6500</a> (master) · aix 0.0.74 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -1281,7 +1294,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=04f8bdab"></script>
+</div><script src="_static/documentation_options.js?v=ecdbfc1b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

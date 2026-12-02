@@ -4,10 +4,17 @@ aix.tools
 .. automodule:: aix.tools
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MARKER_ENV
+   
    .. rubric:: Functions
 
    .. autosummary::
    
+      disposable_marker
       python_tool
       run_with_tools
       tool_schema

@@ -20,18 +20,34 @@ schema is read from the signature and the docstring, so no decorator is needed.
 a code-execution sandbox gives a hosted model), with your own packages
 importable. It runs model-written code on this machine: it is not a sandbox.
 
+### Module Attributes
+
+| [`MARKER_ENV`](#aix.tools.MARKER_ENV)   | The environment variable that marks a program as disposable for a machine-wide memory guard, which may then stop it without asking when memory runs short.   |
+|---------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+
 ### Functions
 
-| [`python_tool`](#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
-|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`run_with_tools`](#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
-| [`tool_schema`](#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
+| [`disposable_marker`](#aix.tools.disposable_marker)()                             | `{MARKER_ENV: "disposable:<this process's pid>"}`, for a child's environment.   |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`python_tool`](#aix.tools.python_tool)(\*[, cwd, timeout, ...])            | A `run_python(code)` tool: runs a Python 3 program in a subprocess.             |
+| [`run_with_tools`](#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...]) | Send `prompt` with `tools`, run the calls the model asks for, repeat.           |
+| [`tool_schema`](#aix.tools.tool_schema)(func, \*[, name])                   | The OpenAI-style `{"type": "function", ...}` schema of `func`.                  |
 
 ### Classes
 
 | [`ToolCall`](#aix.tools.ToolCall)(name, arguments, result)               | One call the model asked for, and what it got back.                               |
 |--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 | [`ToolRun`](#aix.tools.ToolRun)([text, stop, turns, usage, calls, ...]) | The outcome of [`run_with_tools()`](#aix.tools.run_with_tools). |
+
+### aix.tools.MARKER_ENV *= 'MEM_GUARD'*
+
+The environment variable that marks a program as disposable for a machine-wide
+memory guard, which may then stop it without asking when memory runs short. Every
+program `python_tool` runs gets `MEM_GUARD=disposable:<pid>`, `<pid>` being
+the process that runs it: by convention a process is disposable while it, or a
+process above it, carries the marker and the process the marker names is still
+above it (so the mark does not spread to a server the program happens to start).
+Pass `env={..., "MEM_GUARD": ""}` to opt a tool out.
 
 ### *class* aix.tools.ToolCall(name, arguments, result)
 
@@ -51,6 +67,13 @@ The outcome of [`run_with_tools()`](#aix.tools.run_with_tools).
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
+### aix.tools.disposable_marker()
+
+`{MARKER_ENV: "disposable:<this process's pid>"}`, for a child’s environment.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
@@ -66,7 +89,9 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     packages are importable).
   * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
     locale, virtualenv and Windows system variables, so no API key
-    reaches it).
+    reaches it). [`disposable_marker()`](#aix.tools.disposable_marker) is added either way, marking
+    the program for a machine-wide memory guard; on Linux the program
+    also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
 * **Return type:**

@@ -534,8 +534,31 @@
 <span class="p">)</span>  <span class="c1"># fmt: skip</span>
 
 
+<span class="c1">#: The environment variable that marks a program as disposable for a machine-wide</span>
+<span class="c1">#: memory guard, which may then stop it without asking when memory runs short. Every</span>
+<span class="c1">#: program ``python_tool`` runs gets ``MEM_GUARD=disposable:&lt;pid&gt;``, ``&lt;pid&gt;`` being</span>
+<span class="c1">#: the process that runs it: by convention a process is disposable while it, or a</span>
+<span class="c1">#: process above it, carries the marker and the process the marker names is still</span>
+<span class="c1">#: above it (so the mark does not spread to a server the program happens to start).</span>
+<span class="c1">#: Pass ``env={..., "MEM_GUARD": ""}`` to opt a tool out.</span>
+<span class="n">MARKER_ENV</span> <span class="o">=</span> <span class="s2">"MEM_GUARD"</span>
+
+
+<div class="viewcode-block" id="disposable_marker">
+<a class="viewcode-back" href="../../_autosummary/aix.tools.html#aix.disposable_marker">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">disposable_marker</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``{MARKER_ENV: "disposable:&lt;this process's pid&gt;"}``, for a child's environment."""</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">MARKER_ENV</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"disposable:</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
+
+
+
 <span class="n">_BOOTSTRAP</span> <span class="o">=</span> <span class="s2">"""</span><span class="se">\</span>
 <span class="s2">import resource, sys</span>
+<span class="s2">try:  # Linux: be the first process the kernel's OOM killer takes</span>
+<span class="s2">    with open("/proc/self/oom_score_adj", "w") as f:</span>
+<span class="s2">        f.write("1000")</span>
+<span class="s2">except OSError:</span>
+<span class="s2">    pass</span>
 <span class="s2">limit = int(sys.argv[1]) * 1024 * 1024</span>
 <span class="s2">try:</span>
 <span class="s2">    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))</span>
@@ -568,7 +591,12 @@
             <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"rss="</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+                <span class="p">[</span><span class="s2">"ps"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"rss="</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)],</span>
+                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">stdout</span>
             <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="o">/</span> <span class="mi">1024</span> <span class="k">if</span> <span class="n">out</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">):</span>
             <span class="k">return</span> <span class="kc">None</span>
@@ -611,7 +639,9 @@
 <span class="sd">            packages are importable).</span>
 <span class="sd">        env: The program's environment (default: only ``PATH``, ``HOME``,</span>
 <span class="sd">            locale, virtualenv and Windows system variables, so no API key</span>
-<span class="sd">            reaches it).</span>
+<span class="sd">            reaches it). :func:`disposable_marker` is added either way, marking</span>
+<span class="sd">            the program for a machine-wide memory guard; on Linux the program</span>
+<span class="sd">            also makes itself the OOM killer's first choice.</span>
 <span class="sd">        max_output_chars: Output past this is cut.</span>
 <span class="sd">        poll_seconds: How often the time and memory are checked.</span>
 
@@ -627,16 +657,38 @@
 <span class="sd">    &gt;&gt;&gt; 'ZeroDivisionError' in run_python("1/0")</span>
 <span class="sd">    True</span>
 <span class="sd">    """</span>
-    <span class="n">folder</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-python-"</span><span class="p">)</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="k">if</span> <span class="n">cwd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-python-"</span><span class="p">)</span>
+    <span class="p">)</span>
     <span class="n">interpreter</span> <span class="o">=</span> <span class="n">python</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">executable</span>
-    <span class="n">environment</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">)</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_SAFE_ENV</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">}</span>
+    <span class="n">base_env</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="nb">dict</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">_SAFE_ENV</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">}</span>
+    <span class="p">)</span>
     <span class="n">use_rlimit</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">max_memory_mb</span><span class="p">)</span> <span class="ow">and</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"linux"</span><span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">run_python</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Run a Python 3 program and return what it prints (stdout, then stderr)."""</span>
-        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="n">interpreter</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">_BOOTSTRAP</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">max_memory_mb</span><span class="p">)),</span> <span class="n">code</span><span class="p">]</span> <span class="k">if</span> <span class="n">use_rlimit</span> <span class="k">else</span> <span class="p">[</span><span class="n">interpreter</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">code</span><span class="p">]</span>
-        <span class="n">group</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"start_new_session"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"creationflags"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">subprocess</span><span class="p">,</span> <span class="s2">"CREATE_NEW_PROCESS_GROUP"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)}</span>
-        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span><span class="n">argv</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">environment</span><span class="p">,</span> <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span> <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="o">**</span><span class="n">group</span><span class="p">)</span>
+        <span class="n">argv</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">[</span><span class="n">interpreter</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">_BOOTSTRAP</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">max_memory_mb</span><span class="p">)),</span> <span class="n">code</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">use_rlimit</span>
+            <span class="k">else</span> <span class="p">[</span><span class="n">interpreter</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">code</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">group</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">{</span><span class="s2">"start_new_session"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+            <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span>
+            <span class="k">else</span> <span class="p">{</span><span class="s2">"creationflags"</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">subprocess</span><span class="p">,</span> <span class="s2">"CREATE_NEW_PROCESS_GROUP"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)}</span>
+        <span class="p">)</span>
+        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span>
+            <span class="n">argv</span><span class="p">,</span>
+            <span class="n">cwd</span><span class="o">=</span><span class="n">folder</span><span class="p">,</span>
+            <span class="n">env</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">disposable_marker</span><span class="p">(),</span> <span class="o">**</span><span class="n">base_env</span><span class="p">},</span>  <span class="c1"># the pid of the process running it</span>
+            <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+            <span class="n">stderr</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span>
+            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">group</span><span class="p">,</span>
+        <span class="p">)</span>
         <span class="n">started</span><span class="p">,</span> <span class="n">stopped</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">(),</span> <span class="kc">None</span>
         <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
             <span class="k">try</span><span class="p">:</span>
@@ -657,7 +709,10 @@
         <span class="k">elif</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">(exit code </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_output_chars</span><span class="p">:</span>
-            <span class="n">out</span> <span class="o">=</span> <span class="n">out</span><span class="p">[:</span><span class="n">max_output_chars</span><span class="p">]</span> <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">... (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">max_output_chars</span><span class="si">}</span><span class="s2"> more characters cut)"</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">out</span><span class="p">[:</span><span class="n">max_output_chars</span><span class="p">]</span>
+                <span class="o">+</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">... (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">max_output_chars</span><span class="si">}</span><span class="s2"> more characters cut)"</span>
+            <span class="p">)</span>
         <span class="k">return</span> <span class="n">out</span>
 
     <span class="k">return</span> <span class="n">run_python</span></div>
@@ -690,7 +745,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=04f8bdab"></script>
+</div><script src="../../_static/documentation_options.js?v=ecdbfc1b"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
