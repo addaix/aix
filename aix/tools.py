@@ -251,11 +251,19 @@ _SAFE_ENV = (
 )  # fmt: skip
 
 
-#: Added to the environment of every program ``python_tool`` runs, so a machine-wide
-#: memory guard may stop it without asking when memory runs short: by convention a
-#: process whose environment (or an ancestor's) holds ``MEM_GUARD=disposable`` is
-#: disposable. Pass ``env={..., "MEM_GUARD": ""}`` to opt a tool out.
-DISPOSABLE_ENV = {"MEM_GUARD": "disposable"}
+#: The environment variable that marks a program as disposable for a machine-wide
+#: memory guard, which may then stop it without asking when memory runs short. Every
+#: program ``python_tool`` runs gets ``MEM_GUARD=disposable:<pid>``, ``<pid>`` being
+#: the process that runs it: by convention a process is disposable while it, or a
+#: process above it, carries the marker and the process the marker names is still
+#: above it (so the mark does not spread to a server the program happens to start).
+#: Pass ``env={..., "MEM_GUARD": ""}`` to opt a tool out.
+MARKER_ENV = "MEM_GUARD"
+
+
+def disposable_marker() -> dict:
+    """``{MARKER_ENV: "disposable:<this process's pid>"}``, for a child's environment."""
+    return {MARKER_ENV: f"disposable:{os.getpid()}"}
 
 
 _BOOTSTRAP = """\
@@ -343,7 +351,7 @@ def python_tool(
             packages are importable).
         env: The program's environment (default: only ``PATH``, ``HOME``,
             locale, virtualenv and Windows system variables, so no API key
-            reaches it). :data:`DISPOSABLE_ENV` is added either way, marking
+            reaches it). :func:`disposable_marker` is added either way, marking
             the program for a machine-wide memory guard; on Linux the program
             also makes itself the OOM killer's first choice.
         max_output_chars: Output past this is cut.
@@ -365,14 +373,11 @@ def python_tool(
         os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
     )
     interpreter = python or sys.executable
-    environment = {
-        **DISPOSABLE_ENV,
-        **(
-            dict(env)
-            if env is not None
-            else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
-        ),
-    }
+    base_env = (
+        dict(env)
+        if env is not None
+        else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    )
     use_rlimit = bool(max_memory_mb) and sys.platform.startswith("linux")
 
     def run_python(code: str) -> str:
@@ -390,7 +395,7 @@ def python_tool(
         proc = subprocess.Popen(
             argv,
             cwd=folder,
-            env=environment,
+            env={**disposable_marker(), **base_env},  # the pid of the process running it
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

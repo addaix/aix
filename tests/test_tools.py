@@ -121,8 +121,9 @@ def test_python_tool_marks_its_programs_disposable(tmp_path):
 
     base = {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}  # Windows needs SYSTEMROOT
     show = "import os; print(os.environ.get('MEM_GUARD'))"
-    assert python_tool(cwd=tmp_path, timeout=30)(show) == "disposable\n"
-    assert python_tool(cwd=tmp_path, timeout=30, env=base)(show) == "disposable\n"
+    mark = f"disposable:{os.getpid()}\n"  # names the process that ran it
+    assert python_tool(cwd=tmp_path, timeout=30)(show) == mark
+    assert python_tool(cwd=tmp_path, timeout=30, env=base)(show) == mark
     opted_out = python_tool(cwd=tmp_path, timeout=30, env={**base, "MEM_GUARD": ""})
     assert opted_out(show) == "\n"
 
