@@ -84,6 +84,9 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 | [`complete`](#aix.complete)(prompt, \*[, model, temperature, ...])    | Send a chat prompt and get the whole response back as a [`Completion`](#aix.Completion). |
 | [`ask`](#aix.ask)(question[, model])                             | Ask a single question and get an answer.                                                                             |
 | [`sample`](#aix.sample)(prompt, \*, n[, temperature, seed, ...])    | Draw `n` answers to `prompt`, each with its finish reason and usage.                                                 |
+| [`run_with_tools`](#aix.run_with_tools)(prompt, tools, \*[, model, ...])    | Send `prompt` with `tools`, run the calls the model asks for, repeat.                                                |
+| [`python_tool`](#aix.python_tool)(\*[, cwd, timeout, python, env, ...])  | A `run_python(code)` tool: runs a Python 3 program in a subprocess.                                                  |
+| [`tool_schema`](#aix.tool_schema)(func, \*[, name])                      | The OpenAI-style `{"type": "function", ...}` schema of `func`.                                                       |
 | [`supports`](#aix.supports)(model, param)                             | Whether `model` is known to accept `param` -- i.e. whether LiteLLM *forwards* it to the provider for this model.     |
 | [`supported_params`](#aix.supported_params)([model])                          | The OpenAI-style parameters LiteLLM says `model` accepts.                                                            |
 | [`chat_with_history`](#aix.chat_with_history)([system_prompt, model])          | Create a stateful chat session that maintains conversation history.                                                  |
@@ -127,6 +130,8 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 | [`Sample`](#aix.Sample)(text, payload[, finish_reason, ...])        | One drawn answer.                                                                                                                                            |
 | [`Samples`](#aix.Samples)([samples, usage, n_requests, ...])         | The list of [`Sample`](#aix.Sample) returned by [`sample()`](#aix.sample), plus batch facts. |
 | [`ResponseSchema`](#aix.ResponseSchema)(name, json_schema, ...[, ...])      | A normalized response schema: its JSON Schema, name, and validator.                                                                                          |
+| [`ToolRun`](#aix.ToolRun)([text, stop, turns, usage, calls, ...])    | The outcome of [`run_with_tools()`](#aix.run_with_tools).                                                                            |
+| [`ToolCall`](#aix.ToolCall)(name, arguments, result)                  | One call the model asked for, and what it got back.                                                                                                          |
 | [`ChatSession`](#aix.ChatSession)([system_prompt, model])                | Stateful chat session that maintains conversation history.                                                                                                   |
 | [`EmbeddingCache`](#aix.EmbeddingCache)([model])                            | Cache for embeddings to avoid redundant API calls.                                                                                                           |
 | [`PromptFuncs`](#aix.PromptFuncs)([model])                               | Collection of prompt-based functions.                                                                                                                        |
@@ -1294,6 +1299,24 @@ The reply that failed.
 #### detail
 
 The parse / validation message (what a repair prompt is told).
+
+### *class* aix.ToolCall(name, arguments, result)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One call the model asked for, and what it got back.
+
+### *class* aix.ToolRun(text='', stop='', turns=0, usage=Usage(), calls=(), messages=(), model=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The outcome of [`run_with_tools()`](#aix.run_with_tools).
+
+`text` is the model’s last text, `stop` why the loop ended
+(`"answer"`: a reply with no tool call; `"max_turns"`; `"stopped"`:
+`keep_going` said no), `turns` the number of model calls, `usage`
+their summed tokens, `calls` every tool call in order, and `messages`
+the whole conversation (to continue it, or to log it).
 
 ### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None)
 
@@ -2693,6 +2716,32 @@ This is an explicit alias for prompt_func without output_schema.
 True
 ```
 
+### aix.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+
+A `run_python(code)` tool: runs a Python 3 program in a subprocess.
+
+* **Parameters:**
+  * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
+  * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
+    packages are importable).
+  * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
+    locale, virtualenv and Windows system variables, so no API key
+    reaches it).
+  * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+Not a sandbox: the code runs as you, on this machine.
+
+```pycon
+>>> run_python = python_tool(timeout=30)
+>>> run_python("print(6 * 7)")
+'42\n'
+>>> 'ZeroDivisionError' in run_python("1/0")
+True
+```
+
 ### aix.resolve_api_key(model_or_provider, , api_key=None, prompt_if_missing=False)
 
 Resolve an API key for `model_or_provider` through the documented layers.
@@ -2749,6 +2798,44 @@ True
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### aix.run_with_tools(prompt, tools, \*, model=None, max_turns=20, keep_going=None, max_result_chars=20000, complete_func=<function complete>, \*\*kwargs)
+
+Send `prompt` with `tools`, run the calls the model asks for, repeat.
+
+* **Parameters:**
+  * **prompt** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]) – A string (one user message) or a list of message dicts.
+  * **tools** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]]) – Python callables (named by `__name__`) or a `{name: callable}`
+    mapping. Each must take JSON-able keyword arguments; its return value
+    is sent back as text, and an exception as `"Error: ..."`.
+  * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – As for [`aix.complete()`](#aix.complete); the model must support tool calls.
+  * **max_turns** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – The most model calls before the loop gives up.
+  * **keep_going** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`ToolRun`](aix.tools.html.md#aix.tools.ToolRun)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – Called with the run so far after each turn of tool calls;
+    returning `False` stops the loop (a cost cap, a deadline…).
+  * **max_result_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – A tool result longer than this is cut.
+  * **complete_func** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Completion`](#aix.Completion)]) – What makes one model call (`aix.complete`); a seam
+    for tests and for other backends.
+  * **\*\*kwargs** – Passed to every `complete_func` call (`max_tokens`, …).
+* **Return type:**
+  [`ToolRun`](aix.tools.html.md#aix.tools.ToolRun)
+
+```pycon
+>>> from types import SimpleNamespace as NS
+>>> def fake(messages, **kw):  # asks for add(2, 3), then answers
+...     if messages[-1]['role'] == 'user':
+...         call = {'id': '1', 'type': 'function',
+...                 'function': {'name': 'add', 'arguments': '{"a": 2, "b": 3}'}}
+...         msg = {'role': 'assistant', 'content': None, 'tool_calls': [call]}
+...     else:
+...         msg = {'role': 'assistant', 'content': 'It is ' + messages[-1]['content']}
+...     return Completion.from_response({'choices': [{'message': msg}]})
+>>> def add(a: int, b: int):
+...     '''Add two integers.'''
+...     return a + b
+>>> run = run_with_tools('What is 2 + 3?', [add], complete_func=fake)
+>>> run.text, run.stop, run.turns, run.calls[0].result
+('It is 5', 'answer', 2, '5')
+```
 
 ### aix.sample(prompt, , n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
 
@@ -2920,6 +3007,29 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### aix.tool_schema(func, , name=None)
+
+The OpenAI-style `{"type": "function", ...}` schema of `func`.
+
+Parameter types come from annotations (`str` when absent or unknown);
+parameters without a default are required; the description is the
+docstring’s first paragraph.
+
+```pycon
+>>> def shout(text: str, times: int = 1):
+...     '''Repeat text in capitals.
+...
+...     More detail that the model does not need.'''
+>>> s = tool_schema(shout)
+>>> s['function']['name'], s['function']['description']
+('shout', 'Repeat text in capitals.')
+>>> s['function']['parameters']['properties']['times']
+{'type': 'integer'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### aix.transcribe(audio, , engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
 
 Transcribe audio to text.
@@ -3064,6 +3174,7 @@ block keeps the scope for its lifetime.
 | [`sampling`](aix.sampling.html.md#module-aix.sampling)         | Repeated sampling: `n` answers to one prompt, drawn as fast as the provider allows.           |
 | [`stores`](aix.stores.html.md#module-aix.stores)             | Storage layers for AIX.                                                                       |
 | [`structured`](aix.structured.html.md#module-aix.structured)     | Structured output: a schema in, validated values out, enforced as far as the provider allows. |
+| [`tools`](aix.tools.html.md#module-aix.tools)               | Let a model call plain Python functions until it answers.                                     |
 | [`util`](aix.util.html.md#module-aix.util)                 | Utils for AIX.                                                                                |
 | [`video`](aix.video.html.md#module-aix.video)               | Video generation interface for AIX.                                                           |
 | [`vision`](aix.vision.html.md#module-aix.vision)             | Image-to-text (vision) interface for AIX.                                                     |

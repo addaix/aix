@@ -1,0 +1,21 @@
+aix.tools
+=========
+
+.. automodule:: aix.tools
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      python_tool
+      run_with_tools
+      tool_schema
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ToolCall
+      ToolRun
+   

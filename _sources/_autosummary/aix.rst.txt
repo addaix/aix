@@ -24,6 +24,9 @@
       complete
       ask
       sample
+      run_with_tools
+      python_tool
+      tool_schema
       supports
       supported_params
       chat_with_history
@@ -68,6 +71,8 @@
       Sample
       Samples
       ResponseSchema
+      ToolRun
+      ToolCall
       ChatSession
       EmbeddingCache
       PromptFuncs
@@ -113,6 +118,7 @@
    sampling
    stores
    structured
+   tools
    util
    video
    vision

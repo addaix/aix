@@ -227,6 +227,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.sampling.html">aix.sampling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.stores.html">aix.stores</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.structured.html">aix.structured</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.tools.html">aix.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.util.html">aix.util</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.video.html">aix.video</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/aix.vision.html">aix.vision</a></li>
@@ -762,14 +763,18 @@
     <span class="c1"># templates are unchanged, so existing callers behave identically.</span>
     <span class="k">if</span> <span class="n">output_schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">response_schema</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass output_schema or response_schema, not both."</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">extra_fields</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># not chosen here: the process-wide setting, else the historical one</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">extra_fields</span> <span class="ow">is</span> <span class="kc">None</span>
+    <span class="p">):</span>  <span class="c1"># not chosen here: the process-wide setting, else the historical one</span>
         <span class="n">extra_fields</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_EXTRA_FIELDS_ENVVAR</span><span class="p">,</span> <span class="s2">"ignore"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"ignore"</span>
     <span class="k">if</span> <span class="n">extra_fields</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_EXTRA_FIELDS_MODES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"extra_fields must be one of </span><span class="si">{</span><span class="n">_EXTRA_FIELDS_MODES</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">extra_fields</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">format_ready</span><span class="p">,</span> <span class="n">param_names</span><span class="p">,</span> <span class="n">template_defaults</span> <span class="o">=</span> <span class="n">_prepare_template</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
-    <span class="n">field_set</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">param_names</span><span class="p">)</span>  <span class="c1"># once: a list is searched once per keyword per call</span>
+    <span class="n">field_set</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+        <span class="n">param_names</span>
+    <span class="p">)</span>  <span class="c1"># once: a list is searched once per keyword per call</span>
 
     <span class="c1"># Build the actual function</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">generated_function</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
@@ -1637,7 +1642,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=24492740"></script>
+</div><script src="../../_static/documentation_options.js?v=8d095326"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

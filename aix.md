@@ -1,4 +1,4 @@
-> built 2026-12-01 12:25 UTC from 9c84d16 (master) · aix 0.0.70. Details: build_info.json
+> built 2026-12-02 08:19 UTC from f295c16 (master) · aix 0.0.71. Details: build_info.json
 
 # index.html.md
 
@@ -3507,6 +3507,9 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 | [`complete`](_autosummary/aix.html.md#aix.complete)(prompt, \*[, model, temperature, ...])    | Send a chat prompt and get the whole response back as a [`Completion`](_autosummary/aix.html.md#aix.Completion). |
 | [`ask`](_autosummary/aix.html.md#aix.ask)(question[, model])                             | Ask a single question and get an answer.                                                                             |
 | [`sample`](_autosummary/aix.html.md#aix.sample)(prompt, \*, n[, temperature, seed, ...])    | Draw `n` answers to `prompt`, each with its finish reason and usage.                                                 |
+| [`run_with_tools`](_autosummary/aix.html.md#aix.run_with_tools)(prompt, tools, \*[, model, ...])    | Send `prompt` with `tools`, run the calls the model asks for, repeat.                                                |
+| [`python_tool`](_autosummary/aix.html.md#aix.python_tool)(\*[, cwd, timeout, python, env, ...])  | A `run_python(code)` tool: runs a Python 3 program in a subprocess.                                                  |
+| [`tool_schema`](_autosummary/aix.html.md#aix.tool_schema)(func, \*[, name])                      | The OpenAI-style `{"type": "function", ...}` schema of `func`.                                                       |
 | [`supports`](_autosummary/aix.html.md#aix.supports)(model, param)                             | Whether `model` is known to accept `param` -- i.e. whether LiteLLM *forwards* it to the provider for this model.     |
 | [`supported_params`](_autosummary/aix.html.md#aix.supported_params)([model])                          | The OpenAI-style parameters LiteLLM says `model` accepts.                                                            |
 | [`chat_with_history`](_autosummary/aix.html.md#aix.chat_with_history)([system_prompt, model])          | Create a stateful chat session that maintains conversation history.                                                  |
@@ -3550,6 +3553,8 @@ For detailed documentation, see: [https://github.com/thorwhalen/aix](https://git
 | [`Sample`](_autosummary/aix.html.md#aix.Sample)(text, payload[, finish_reason, ...])        | One drawn answer.                                                                                                                                            |
 | [`Samples`](_autosummary/aix.html.md#aix.Samples)([samples, usage, n_requests, ...])         | The list of [`Sample`](_autosummary/aix.html.md#aix.Sample) returned by [`sample()`](_autosummary/aix.html.md#aix.sample), plus batch facts. |
 | [`ResponseSchema`](_autosummary/aix.html.md#aix.ResponseSchema)(name, json_schema, ...[, ...])      | A normalized response schema: its JSON Schema, name, and validator.                                                                                          |
+| [`ToolRun`](_autosummary/aix.html.md#aix.ToolRun)([text, stop, turns, usage, calls, ...])    | The outcome of [`run_with_tools()`](_autosummary/aix.html.md#aix.run_with_tools).                                                                            |
+| [`ToolCall`](_autosummary/aix.html.md#aix.ToolCall)(name, arguments, result)                  | One call the model asked for, and what it got back.                                                                                                          |
 | [`ChatSession`](_autosummary/aix.html.md#aix.ChatSession)([system_prompt, model])                | Stateful chat session that maintains conversation history.                                                                                                   |
 | [`EmbeddingCache`](_autosummary/aix.html.md#aix.EmbeddingCache)([model])                            | Cache for embeddings to avoid redundant API calls.                                                                                                           |
 | [`PromptFuncs`](_autosummary/aix.html.md#aix.PromptFuncs)([model])                               | Collection of prompt-based functions.                                                                                                                        |
@@ -4717,6 +4722,24 @@ The reply that failed.
 #### detail
 
 The parse / validation message (what a repair prompt is told).
+
+### *class* aix.ToolCall(name, arguments, result)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One call the model asked for, and what it got back.
+
+### *class* aix.ToolRun(text='', stop='', turns=0, usage=Usage(), calls=(), messages=(), model=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The outcome of [`run_with_tools()`](_autosummary/aix.html.md#aix.run_with_tools).
+
+`text` is the model’s last text, `stop` why the loop ended
+(`"answer"`: a reply with no tool call; `"max_turns"`; `"stopped"`:
+`keep_going` said no), `turns` the number of model calls, `usage`
+their summed tokens, `calls` every tool call in order, and `messages`
+the whole conversation (to continue it, or to log it).
 
 ### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None)
 
@@ -6116,6 +6139,32 @@ This is an explicit alias for prompt_func without output_schema.
 True
 ```
 
+### aix.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+
+A `run_python(code)` tool: runs a Python 3 program in a subprocess.
+
+* **Parameters:**
+  * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
+  * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
+    packages are importable).
+  * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
+    locale, virtualenv and Windows system variables, so no API key
+    reaches it).
+  * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+Not a sandbox: the code runs as you, on this machine.
+
+```pycon
+>>> run_python = python_tool(timeout=30)
+>>> run_python("print(6 * 7)")
+'42\n'
+>>> 'ZeroDivisionError' in run_python("1/0")
+True
+```
+
 ### aix.resolve_api_key(model_or_provider, , api_key=None, prompt_if_missing=False)
 
 Resolve an API key for `model_or_provider` through the documented layers.
@@ -6172,6 +6221,44 @@ True
 
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### aix.run_with_tools(prompt, tools, \*, model=None, max_turns=20, keep_going=None, max_result_chars=20000, complete_func=<function complete>, \*\*kwargs)
+
+Send `prompt` with `tools`, run the calls the model asks for, repeat.
+
+* **Parameters:**
+  * **prompt** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]) – A string (one user message) or a list of message dicts.
+  * **tools** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]]) – Python callables (named by `__name__`) or a `{name: callable}`
+    mapping. Each must take JSON-able keyword arguments; its return value
+    is sent back as text, and an exception as `"Error: ..."`.
+  * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – As for [`aix.complete()`](_autosummary/aix.html.md#aix.complete); the model must support tool calls.
+  * **max_turns** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – The most model calls before the loop gives up.
+  * **keep_going** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – Called with the run so far after each turn of tool calls;
+    returning `False` stops the loop (a cost cap, a deadline…).
+  * **max_result_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – A tool result longer than this is cut.
+  * **complete_func** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Completion`](_autosummary/aix.html.md#aix.Completion)]) – What makes one model call (`aix.complete`); a seam
+    for tests and for other backends.
+  * **\*\*kwargs** – Passed to every `complete_func` call (`max_tokens`, …).
+* **Return type:**
+  [`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)
+
+```pycon
+>>> from types import SimpleNamespace as NS
+>>> def fake(messages, **kw):  # asks for add(2, 3), then answers
+...     if messages[-1]['role'] == 'user':
+...         call = {'id': '1', 'type': 'function',
+...                 'function': {'name': 'add', 'arguments': '{"a": 2, "b": 3}'}}
+...         msg = {'role': 'assistant', 'content': None, 'tool_calls': [call]}
+...     else:
+...         msg = {'role': 'assistant', 'content': 'It is ' + messages[-1]['content']}
+...     return Completion.from_response({'choices': [{'message': msg}]})
+>>> def add(a: int, b: int):
+...     '''Add two integers.'''
+...     return a + b
+>>> run = run_with_tools('What is 2 + 3?', [add], complete_func=fake)
+>>> run.text, run.stop, run.turns, run.calls[0].result
+('It is 5', 'answer', 2, '5')
+```
 
 ### aix.sample(prompt, , n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
 
@@ -6343,6 +6430,29 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### aix.tool_schema(func, , name=None)
+
+The OpenAI-style `{"type": "function", ...}` schema of `func`.
+
+Parameter types come from annotations (`str` when absent or unknown);
+parameters without a default are required; the description is the
+docstring’s first paragraph.
+
+```pycon
+>>> def shout(text: str, times: int = 1):
+...     '''Repeat text in capitals.
+...
+...     More detail that the model does not need.'''
+>>> s = tool_schema(shout)
+>>> s['function']['name'], s['function']['description']
+('shout', 'Repeat text in capitals.')
+>>> s['function']['parameters']['properties']['times']
+{'type': 'integer'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### aix.transcribe(audio, , engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
 
 Transcribe audio to text.
@@ -6487,6 +6597,7 @@ block keeps the scope for its lifetime.
 | [`sampling`](_autosummary/aix.sampling.html.md#module-aix.sampling)         | Repeated sampling: `n` answers to one prompt, drawn as fast as the provider allows.           |
 | [`stores`](_autosummary/aix.stores.html.md#module-aix.stores)             | Storage layers for AIX.                                                                       |
 | [`structured`](_autosummary/aix.structured.html.md#module-aix.structured)     | Structured output: a schema in, validated values out, enforced as far as the provider allows. |
+| [`tools`](_autosummary/aix.tools.html.md#module-aix.tools)               | Let a model call plain Python functions until it answers.                                     |
 | [`util`](_autosummary/aix.util.html.md#module-aix.util)                 | Utils for AIX.                                                                                |
 | [`video`](_autosummary/aix.video.html.md#module-aix.video)               | Video generation interface for AIX.                                                           |
 | [`vision`](_autosummary/aix.vision.html.md#module-aix.vision)             | Image-to-text (vision) interface for AIX.                                                     |
@@ -7719,6 +7830,149 @@ The reply that failed.
 The parse / validation message (what a repair prompt is told).
 
 
+# _autosummary/aix.tools.html.md
+
+# aix.tools
+
+Let a model call plain Python functions until it answers.
+
+[`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools) is the step from a chatbot to an agent: it sends the
+prompt with a JSON schema for each function, runs every call the model asks
+for, sends the results back, and repeats until the model answers without
+asking for a tool (or a limit stops it). Tools are ordinary callables; their
+schema is read from the signature and the docstring, so no decorator is needed.
+
+```pycon
+>>> def add(a: int, b: int) -> int:
+...     '''Add two integers.'''
+...     return a + b
+>>> tool_schema(add)['function']['parameters']['required']
+['a', 'b']
+```
+
+[`python_tool()`](_autosummary/aix.tools.html.md#aix.tools.python_tool) makes the commonest tool, a local Python interpreter (what
+a code-execution sandbox gives a hosted model), with your own packages
+importable. It runs model-written code on this machine: it is not a sandbox.
+
+### Functions
+
+| [`python_tool`](_autosummary/aix.tools.html.md#aix.tools.python_tool)(\*[, cwd, timeout, python, env, ...])   | A `run_python(code)` tool: runs a Python 3 program in a subprocess.   |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`run_with_tools`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools)(prompt, tools, \*[, model, ...])     | Send `prompt` with `tools`, run the calls the model asks for, repeat. |
+| [`tool_schema`](_autosummary/aix.tools.html.md#aix.tools.tool_schema)(func, \*[, name])                       | The OpenAI-style `{"type": "function", ...}` schema of `func`.        |
+
+### Classes
+
+| [`ToolCall`](_autosummary/aix.tools.html.md#aix.tools.ToolCall)(name, arguments, result)               | One call the model asked for, and what it got back.                               |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)([text, stop, turns, usage, calls, ...]) | The outcome of [`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools). |
+
+### *class* aix.tools.ToolCall(name, arguments, result)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One call the model asked for, and what it got back.
+
+### *class* aix.tools.ToolRun(text='', stop='', turns=0, usage=Usage(), calls=(), messages=(), model=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The outcome of [`run_with_tools()`](_autosummary/aix.tools.html.md#aix.tools.run_with_tools).
+
+`text` is the model’s last text, `stop` why the loop ended
+(`"answer"`: a reply with no tool call; `"max_turns"`; `"stopped"`:
+`keep_going` said no), `turns` the number of model calls, `usage`
+their summed tokens, `calls` every tool call in order, and `messages`
+the whole conversation (to continue it, or to log it).
+
+### aix.tools.python_tool(, cwd=None, timeout=120, python=None, env=None, max_output_chars=20000)
+
+A `run_python(code)` tool: runs a Python 3 program in a subprocess.
+
+* **Parameters:**
+  * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
+  * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
+  * **python** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – The interpreter (default: this one, so this environment’s
+    packages are importable).
+  * **env** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]) – The program’s environment (default: only `PATH`, `HOME`,
+    locale, virtualenv and Windows system variables, so no API key
+    reaches it).
+  * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+Not a sandbox: the code runs as you, on this machine.
+
+```pycon
+>>> run_python = python_tool(timeout=30)
+>>> run_python("print(6 * 7)")
+'42\n'
+>>> 'ZeroDivisionError' in run_python("1/0")
+True
+```
+
+### aix.tools.run_with_tools(prompt, tools, \*, model=None, max_turns=20, keep_going=None, max_result_chars=20000, complete_func=<function complete>, \*\*kwargs)
+
+Send `prompt` with `tools`, run the calls the model asks for, repeat.
+
+* **Parameters:**
+  * **prompt** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]) – A string (one user message) or a list of message dicts.
+  * **tools** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)], [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)]]) – Python callables (named by `__name__`) or a `{name: callable}`
+    mapping. Each must take JSON-able keyword arguments; its return value
+    is sent back as text, and an exception as `"Error: ..."`.
+  * **model** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – As for [`aix.complete()`](_autosummary/aix.html.md#aix.complete); the model must support tool calls.
+  * **max_turns** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – The most model calls before the loop gives up.
+  * **keep_going** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)], [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]]) – Called with the run so far after each turn of tool calls;
+    returning `False` stops the loop (a cost cap, a deadline…).
+  * **max_result_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – A tool result longer than this is cut.
+  * **complete_func** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Completion`](_autosummary/aix.html.md#aix.Completion)]) – What makes one model call (`aix.complete`); a seam
+    for tests and for other backends.
+  * **\*\*kwargs** – Passed to every `complete_func` call (`max_tokens`, …).
+* **Return type:**
+  [`ToolRun`](_autosummary/aix.tools.html.md#aix.tools.ToolRun)
+
+```pycon
+>>> from types import SimpleNamespace as NS
+>>> def fake(messages, **kw):  # asks for add(2, 3), then answers
+...     if messages[-1]['role'] == 'user':
+...         call = {'id': '1', 'type': 'function',
+...                 'function': {'name': 'add', 'arguments': '{"a": 2, "b": 3}'}}
+...         msg = {'role': 'assistant', 'content': None, 'tool_calls': [call]}
+...     else:
+...         msg = {'role': 'assistant', 'content': 'It is ' + messages[-1]['content']}
+...     return Completion.from_response({'choices': [{'message': msg}]})
+>>> def add(a: int, b: int):
+...     '''Add two integers.'''
+...     return a + b
+>>> run = run_with_tools('What is 2 + 3?', [add], complete_func=fake)
+>>> run.text, run.stop, run.turns, run.calls[0].result
+('It is 5', 'answer', 2, '5')
+```
+
+### aix.tools.tool_schema(func, , name=None)
+
+The OpenAI-style `{"type": "function", ...}` schema of `func`.
+
+Parameter types come from annotations (`str` when absent or unknown);
+parameters without a default are required; the description is the
+docstring’s first paragraph.
+
+```pycon
+>>> def shout(text: str, times: int = 1):
+...     '''Repeat text in capitals.
+...
+...     More detail that the model does not need.'''
+>>> s = tool_schema(shout)
+>>> s['function']['name'], s['function']['description']
+('shout', 'Repeat text in capitals.')
+>>> s['function']['parameters']['properties']['times']
+{'type': 'integer'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/aix.util.html.md
 
 # aix.util
@@ -8394,18 +8648,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-01 12:25 UTC** from commit <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d16</code></a> on branch <code>master</code>, for **aix 0.0.70** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-02 08:19 UTC** from commit <a href="https://github.com/addaix/aix/commit/f295c16ebeb33c53cfcce64448cc81ecc93f5b28"><code>f295c16</code></a> on branch <code>master</code>, for **aix 0.0.71** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.70) is behind the latest release on PyPI (0.0.71): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.71) is behind the latest release on PyPI (0.0.72): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/9c84d1635481d1f9f8d21a0d4442a4cd0551114f"><code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/f295c16ebeb33c53cfcce64448cc81ecc93f5b28"><code>f295c16ebeb33c53cfcce64448cc81ecc93f5b28</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8416,9 +8670,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46645558778">46645558778</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/46839882649">46839882649</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>9c84d1635481d1f9f8d21a0d4442a4cd0551114f</code> (in the history of the built commit) |
+| Event commit | <code>f295c16ebeb33c53cfcce64448cc81ecc93f5b28</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8443,13 +8697,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.71/">0.0.71</a>, newer than the documented version (0.0.70).
+Latest release: <a href="https://pypi.org/project/aix/0.0.72/">0.0.72</a>, newer than the documented version (0.0.71).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 9c84d1635481d1f9f8d21a0d4442a4cd0551114f
+git checkout f295c16ebeb33c53cfcce64448cc81ecc93f5b28
 pip install "epythet==0.2.25"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
