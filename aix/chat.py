@@ -40,7 +40,8 @@ Examples:
 
 from collections.abc import Iterable, Mapping
 import numbers
-from functools import wraps
+import warnings
+from functools import lru_cache, wraps
 from dataclasses import (
     dataclass,
     field,
@@ -429,15 +430,65 @@ def _claude_cli_route(prompt, model, **params):
     return claude_cli_complete(_normalize_prompt(prompt), model=model)
 
 
+_OUTPUT_CAP_KEYS = ("max_tokens", "max_completion_tokens")
+
+
+@lru_cache(maxsize=256)
+def max_output_tokens(model: str) -> Optional[int]:
+    """The most tokens ``model`` may generate in one reply, as LiteLLM's model
+    table knows it; ``None`` for a model it does not know.
+
+    >>> max_output_tokens("no-such-provider/no-such-model") is None
+    True
+    """
+    table = _litellm_attr("model_cost") or {}
+    # Keys are bare ("gpt-4o-mini") or prefixed ("gemini/gemini-3-flash").
+    # (Read the table, not get_model_info, which prints a banner for unknown models.)
+    for key in (model, model.split("/", 1)[-1]):
+        entry = table.get(key)
+        if isinstance(entry, Mapping):
+            return _as_int(entry.get("max_output_tokens"))
+    return None
+
+
+def _within_output_limit(kwargs: dict) -> dict:
+    """``kwargs`` with an output cap above the model's own limit lowered to it.
+
+    A cap is an upper bound, so lowering it to what the model can produce
+    changes nothing the caller could get, while the provider would refuse
+    the request outright (OpenAI: "max_tokens is too large"). Warns once.
+    """
+    limit = max_output_tokens(kwargs.get("model") or "")
+    over = [k for k in _OUTPUT_CAP_KEYS if limit and _as_int(kwargs.get(k)) and kwargs[k] > limit]
+    if not over:
+        return kwargs
+    for k in over:
+        warnings.warn(
+            f"{k}={kwargs[k]} is above {kwargs['model']}'s limit of {limit} output "
+            f"tokens; sending {limit}",
+            stacklevel=4,
+        )
+    return {**kwargs, **{k: limit for k in over}}
+
+
 def _require_completion():
-    """Resolve litellm's ``completion`` or raise an install hint."""
+    """Resolve litellm's ``completion`` or raise an install hint.
+
+    The function returned lowers an output cap that is above the model's
+    limit (see :func:`_within_output_limit`) before calling LiteLLM.
+    """
     completion = _completion()
     if completion is None:
         raise ImportError(
             "LiteLLM is required for chat functionality. "
             "Install it with: pip install litellm"
         )
-    return completion
+
+    @wraps(completion)
+    def capped_completion(**kwargs):
+        return completion(**_within_output_limit(kwargs))
+
+    return capped_completion
 
 
 def _completion_kwargs(

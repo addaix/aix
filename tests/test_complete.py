@@ -239,3 +239,31 @@ class TestChatUnchanged:
     def test_chat_still_returns_first_text(self, fake_completion):
         fake_completion.return_value = _fake_response(["first", "second"])
         assert chat("hi", n=2) == "first"
+
+
+class TestOutputLimit:
+    """An output cap above the model's own limit is lowered to it (issue: OpenAI
+    refuses max_tokens=32768 for gpt-4o-mini, whose limit is 16384)."""
+
+    @pytest.fixture
+    def limits(self):
+        with patch.object(_aix_chat, "max_output_tokens", lambda model: {"small": 100}.get(model)):
+            yield
+
+    @pytest.mark.parametrize("key", ["max_tokens", "max_completion_tokens"])
+    def test_cap_above_limit_is_lowered_with_a_warning(self, fake_completion, limits, key):
+        fake_completion.return_value = _fake_response(["ok"])
+        with pytest.warns(UserWarning, match="above small's limit of 100"):
+            complete("hi", model="small", api_key="k", **{key: 500})
+        assert fake_completion.call_args.kwargs[key] == 100
+
+    def test_cap_within_limit_or_unknown_model_is_kept(self, fake_completion, limits):
+        fake_completion.return_value = _fake_response(["ok"])
+        complete("hi", model="small", api_key="k", max_tokens=50)
+        assert fake_completion.call_args.kwargs["max_tokens"] == 50
+        complete("hi", model="unknown", api_key="k", max_tokens=10**6)
+        assert fake_completion.call_args.kwargs["max_tokens"] == 10**6
+
+    def test_known_limit_from_litellm(self):
+        pytest.importorskip("litellm")
+        assert _aix_chat.max_output_tokens("gpt-4o-mini") == 16384
