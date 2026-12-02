@@ -267,3 +267,33 @@ class TestOutputLimit:
     def test_known_limit_from_litellm(self):
         pytest.importorskip("litellm")
         assert _aix_chat.max_output_tokens("gpt-4o-mini") == 16384
+
+
+class TestResponsesRoute:
+    """OpenAI refuses function tools with reasoning_effort on chat completions
+    ("use /v1/responses"); such calls go through LiteLLM's responses bridge."""
+
+    @pytest.mark.parametrize(
+        "model, extra, sent",
+        [
+            ("openai/gpt-5.4-mini", {"reasoning_effort": "medium"}, "openai/responses/gpt-5.4-mini"),
+            ("openai/gpt-5.4-mini", {"reasoning_effort": "none"}, "openai/gpt-5.4-mini"),
+            ("openai/gpt-5.4-mini", {}, "openai/gpt-5.4-mini"),
+            ("gemini/gemini-3-flash", {"reasoning_effort": "low"}, "gemini/gemini-3-flash"),
+            ("openai/responses/gpt-5.4-mini", {"reasoning_effort": "low"}, "openai/responses/gpt-5.4-mini"),
+        ],
+    )
+    def test_routing(self, fake_completion, model, extra, sent):
+        fake_completion.return_value = _fake_response(["ok"])
+        tools = [{"type": "function", "function": {"name": "f", "parameters": {}}}]
+        complete("hi", model=model, api_key="k", tools=tools, **extra)
+        assert fake_completion.call_args.kwargs["model"] == sent
+
+    def test_no_tools_no_route(self, fake_completion):
+        fake_completion.return_value = _fake_response(["ok"])
+        complete("hi", model="openai/gpt-5.4-mini", api_key="k", reasoning_effort="low")
+        assert fake_completion.call_args.kwargs["model"] == "openai/gpt-5.4-mini"
+
+    def test_routed_model_keeps_its_output_limit(self):
+        pytest.importorskip("litellm")
+        assert _aix_chat.max_output_tokens("openai/responses/gpt-4o-mini") == 16384
