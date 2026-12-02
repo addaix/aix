@@ -215,7 +215,13 @@ def run_with_tools(
     return replace(run, stop="max_turns")
 
 
-_SAFE_ENV = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "PYENV_VERSION", "VIRTUAL_ENV")
+# What a Python subprocess needs to start, and nothing secret. On Windows, Python
+# cannot even seed its hash randomization without SYSTEMROOT.
+_SAFE_ENV = (
+    "PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "PYENV_VERSION", "VIRTUAL_ENV",
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP",
+    "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+)  # fmt: skip
 
 
 def python_tool(
@@ -234,7 +240,8 @@ def python_tool(
         python: The interpreter (default: this one, so this environment's
             packages are importable).
         env: The program's environment (default: only ``PATH``, ``HOME``,
-            locale and virtualenv variables, so no API key reaches it).
+            locale, virtualenv and Windows system variables, so no API key
+            reaches it).
         max_output_chars: Output past this is cut.
 
     Not a sandbox: the code runs as you, on this machine.
