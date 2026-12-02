@@ -251,8 +251,28 @@ _SAFE_ENV = (
 )  # fmt: skip
 
 
+#: The environment variable that marks a program as disposable for a machine-wide
+#: memory guard, which may then stop it without asking when memory runs short. Every
+#: program ``python_tool`` runs gets ``MEM_GUARD=disposable:<pid>``, ``<pid>`` being
+#: the process that runs it: by convention a process is disposable while it, or a
+#: process above it, carries the marker and the process the marker names is still
+#: above it (so the mark does not spread to a server the program happens to start).
+#: Pass ``env={..., "MEM_GUARD": ""}`` to opt a tool out.
+MARKER_ENV = "MEM_GUARD"
+
+
+def disposable_marker() -> dict:
+    """``{MARKER_ENV: "disposable:<this process's pid>"}``, for a child's environment."""
+    return {MARKER_ENV: f"disposable:{os.getpid()}"}
+
+
 _BOOTSTRAP = """\
 import resource, sys
+try:  # Linux: be the first process the kernel's OOM killer takes
+    with open("/proc/self/oom_score_adj", "w") as f:
+        f.write("1000")
+except OSError:
+    pass
 limit = int(sys.argv[1]) * 1024 * 1024
 try:
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
@@ -331,7 +351,9 @@ def python_tool(
             packages are importable).
         env: The program's environment (default: only ``PATH``, ``HOME``,
             locale, virtualenv and Windows system variables, so no API key
-            reaches it).
+            reaches it). :func:`disposable_marker` is added either way, marking
+            the program for a machine-wide memory guard; on Linux the program
+            also makes itself the OOM killer's first choice.
         max_output_chars: Output past this is cut.
         poll_seconds: How often the time and memory are checked.
 
@@ -351,7 +373,7 @@ def python_tool(
         os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
     )
     interpreter = python or sys.executable
-    environment = (
+    base_env = (
         dict(env)
         if env is not None
         else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
@@ -373,7 +395,7 @@ def python_tool(
         proc = subprocess.Popen(
             argv,
             cwd=folder,
-            env=environment,
+            env={**disposable_marker(), **base_env},  # the pid of the process running it
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
