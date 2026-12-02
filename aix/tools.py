@@ -126,7 +126,11 @@ def _as_message(message: Any) -> dict:
 def _call(tools: Mapping, name: str, arguments: Any, *, max_result_chars: int):
     """Run one tool call; any error becomes text the model can read."""
     try:
-        args = json.loads(arguments or "{}") if isinstance(arguments, str) else dict(arguments or {})
+        args = (
+            json.loads(arguments or "{}")
+            if isinstance(arguments, str)
+            else dict(arguments or {})
+        )
     except (json.JSONDecodeError, TypeError, ValueError) as e:
         return {}, f"Error: the arguments are not valid JSON ({e})"
     if name not in tools:
@@ -136,7 +140,10 @@ def _call(tools: Mapping, name: str, arguments: Any, *, max_result_chars: int):
     except Exception as e:  # the model sees the error and can try again
         result = f"Error: {type(e).__name__}: {e}"
     if len(result) > max_result_chars:
-        result = result[:max_result_chars] + f"\n... ({len(result) - max_result_chars} more characters cut)"
+        result = (
+            result[:max_result_chars]
+            + f"\n... ({len(result) - max_result_chars} more characters cut)"
+        )
     return args, result
 
 
@@ -183,9 +190,15 @@ def run_with_tools(
     >>> run.text, run.stop, run.turns, run.calls[0].result
     ('It is 5', 'answer', 2, '5')
     """
-    table = dict(tools) if isinstance(tools, Mapping) else {f.__name__: f for f in tools}
+    table = (
+        dict(tools) if isinstance(tools, Mapping) else {f.__name__: f for f in tools}
+    )
     schemas = [tool_schema(f, name=n) for n, f in table.items()]
-    messages = [{"role": "user", "content": prompt}] if isinstance(prompt, str) else list(prompt)
+    messages = (
+        [{"role": "user", "content": prompt}]
+        if isinstance(prompt, str)
+        else list(prompt)
+    )
     run = ToolRun(model=model)
     for turn in range(1, max_turns + 1):
         c = complete_func(messages, model=model, tools=schemas, **kwargs)
@@ -196,9 +209,21 @@ def run_with_tools(
         calls = []
         for tc in requested:
             fn = _field(tc, "function")
-            args, result = _call(table, _field(fn, "name"), _field(fn, "arguments"), max_result_chars=max_result_chars)
+            args, result = _call(
+                table,
+                _field(fn, "name"),
+                _field(fn, "arguments"),
+                max_result_chars=max_result_chars,
+            )
             calls.append(ToolCall(_field(fn, "name"), args, result))
-            messages.append({"role": "tool", "tool_call_id": _field(tc, "id"), "name": _field(fn, "name"), "content": result})
+            messages.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": _field(tc, "id"),
+                    "name": _field(fn, "name"),
+                    "content": result,
+                }
+            )
         run = replace(
             run,
             text=c.text,
@@ -252,9 +277,15 @@ def python_tool(
     >>> 'ZeroDivisionError' in run_python("1/0")
     True
     """
-    folder = os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
+    folder = (
+        os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
+    )
     interpreter = python or sys.executable
-    environment = dict(env) if env is not None else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    environment = (
+        dict(env)
+        if env is not None
+        else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    )
 
     def run_python(code: str) -> str:
         """Run a Python 3 program and return what it prints (stdout, then stderr)."""
@@ -268,12 +299,17 @@ def python_tool(
                 timeout=timeout,
             )
         except subprocess.TimeoutExpired:
-            return f"Error: the program ran longer than {timeout} seconds and was stopped"
+            return (
+                f"Error: the program ran longer than {timeout} seconds and was stopped"
+            )
         out = p.stdout + (p.stderr if p.stderr else "")
         if p.returncode:
             out += f"\n(exit code {p.returncode})"
         if len(out) > max_output_chars:
-            out = out[:max_output_chars] + f"\n... ({len(out) - max_output_chars} more characters cut)"
+            out = (
+                out[:max_output_chars]
+                + f"\n... ({len(out) - max_output_chars} more characters cut)"
+            )
         return out
 
     return run_python
