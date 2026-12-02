@@ -210,8 +210,9 @@ def _agent(monkeypatch, *, replies, inits, **kw):
         return made[-1]
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-must-not-leak")
-    monkeypatch.setattr(claude_cli.os, "killpg", lambda *a: made[-1].kill())
-    monkeypatch.setattr(claude_cli.os, "getpgid", lambda pid: pid)
+    # Not on Windows: there the function kills the process itself, as the fake's kill() does.
+    monkeypatch.setattr(claude_cli.os, "killpg", lambda *a: made[-1].kill(), raising=False)
+    monkeypatch.setattr(claude_cli.os, "getpgid", lambda pid: pid, raising=False)
     kw.setdefault("model", "claude-cli/haiku")
     kw.setdefault("mcp_servers", SERVER)
     return made, lambda prompt: claude_cli.claude_cli_agent(prompt, popen=popen, **kw)
