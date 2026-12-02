@@ -119,4 +119,25 @@ def test_python_tool_runs_in_its_folder_without_secrets(tmp_path, monkeypatch):
 def test_python_tool_errors_and_timeout():
     run_python = python_tool(timeout=1)
     assert "(exit code 1)" in run_python("raise SystemExit(1)")
-    assert "longer than 1 seconds" in run_python("import time; time.sleep(5)")
+    out = run_python("print('started', flush=True); import time; time.sleep(5)")
+    assert out.startswith("started") and out.endswith("longer than 1 seconds and was stopped")
+
+
+def test_python_tool_stops_a_program_that_eats_memory():
+    if os.name != "posix":
+        pytest.importorskip("psutil")  # the reaper reads memory with psutil on Windows
+    run_python = python_tool(timeout=30, max_memory_mb=150)
+    out = run_python("import time; x = bytearray(400 * 2**20); x[::4096] = b'1' * len(x[::4096]); time.sleep(20)")
+    assert "MemoryError" in out or "more than 150 MB of memory and was stopped" in out
+
+
+def test_python_tool_kills_what_the_program_started():
+    if os.name != "posix":
+        pytest.skip("process groups are POSIX")
+    run_python = python_tool(timeout=1)
+    code = "import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); print(p.pid, flush=True); time.sleep(30)"
+    child = int(run_python(code).split()[0])
+    import time
+    time.sleep(0.5)
+    with pytest.raises(ProcessLookupError):
+        os.kill(child, 0)
