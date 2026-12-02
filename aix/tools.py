@@ -20,9 +20,11 @@ importable. It runs model-written code on this machine: it is not a sandbox.
 import inspect
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, Optional, Union
@@ -249,27 +251,90 @@ _SAFE_ENV = (
 )  # fmt: skip
 
 
+_BOOTSTRAP = """\
+import resource, sys
+limit = int(sys.argv[1]) * 1024 * 1024
+try:
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+except (ValueError, OSError):
+    pass
+code = sys.argv[2]
+sys.argv = ["-c"]
+exec(compile(code, "<string>", "exec"), {"__name__": "__main__"})
+"""  # Linux enforces RLIMIT_AS; macOS does not, so the reaper below is the guard there
+
+
+def _rss_mb(pid: int) -> Optional[float]:
+    """Resident memory of process ``pid`` in MB, or ``None`` if it cannot be read."""
+    try:
+        import psutil
+
+        return psutil.Process(pid).memory_info().rss / 2**20
+    except ImportError:
+        pass
+    except Exception:  # the process is gone
+        return None
+    status = f"/proc/{pid}/status"
+    if os.path.exists(status):
+        try:
+            with open(status) as f:
+                for line in f:
+                    if line.startswith("VmRSS:"):
+                        return int(line.split()[1]) / 1024
+        except OSError:
+            return None
+    if os.name == "posix":
+        try:
+            out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout
+            return int(out.strip()) / 1024 if out.strip() else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+    return None
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    """Kill the program and anything it started (its own process group on POSIX)."""
+    try:
+        if os.name == "posix":
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+
+
 def python_tool(
     *,
     cwd: Optional[Union[str, os.PathLike]] = None,
-    timeout: float = 120,
+    timeout: float = 60,
+    max_memory_mb: Optional[float] = 2048,
     python: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
     max_output_chars: int = 20_000,
+    poll_seconds: float = 0.2,
 ) -> Callable[[str], str]:
     """A ``run_python(code)`` tool: runs a Python 3 program in a subprocess.
 
     Args:
         cwd: The folder it runs in (default: a new temporary folder).
         timeout: Seconds before the program is stopped.
+        max_memory_mb: Resident memory above which the program is stopped
+            (``None``: no cap). Checked every ``poll_seconds``; on Linux the
+            address space is also capped (``RLIMIT_AS``), so an allocation past
+            it fails at once with ``MemoryError``.
         python: The interpreter (default: this one, so this environment's
             packages are importable).
         env: The program's environment (default: only ``PATH``, ``HOME``,
             locale, virtualenv and Windows system variables, so no API key
             reaches it).
         max_output_chars: Output past this is cut.
+        poll_seconds: How often the time and memory are checked.
 
-    Not a sandbox: the code runs as you, on this machine.
+    A stopped program's result starts with ``"Error: the program"`` and says
+    which limit it hit, so the model can change its approach (and a caller can
+    count such calls). Not a sandbox: the code runs as you, on this machine;
+    the limits keep a runaway program (``permutations`` of 26 letters...) from
+    taking the machine down, nothing more.
 
     >>> run_python = python_tool(timeout=30)
     >>> run_python("print(6 * 7)")
@@ -277,39 +342,37 @@ def python_tool(
     >>> 'ZeroDivisionError' in run_python("1/0")
     True
     """
-    folder = (
-        os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
-    )
+    folder = os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
     interpreter = python or sys.executable
-    environment = (
-        dict(env)
-        if env is not None
-        else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
-    )
+    environment = dict(env) if env is not None else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    use_rlimit = bool(max_memory_mb) and sys.platform.startswith("linux")
 
     def run_python(code: str) -> str:
         """Run a Python 3 program and return what it prints (stdout, then stderr)."""
-        try:
-            p = subprocess.run(
-                [interpreter, "-c", code],
-                cwd=folder,
-                env=environment,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-            )
-        except subprocess.TimeoutExpired:
-            return (
-                f"Error: the program ran longer than {timeout} seconds and was stopped"
-            )
-        out = p.stdout + (p.stderr if p.stderr else "")
-        if p.returncode:
-            out += f"\n(exit code {p.returncode})"
+        argv = [interpreter, "-c", _BOOTSTRAP, str(int(max_memory_mb)), code] if use_rlimit else [interpreter, "-c", code]
+        group = {"start_new_session": True} if os.name == "posix" else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+        proc = subprocess.Popen(argv, cwd=folder, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **group)
+        started, stopped = time.monotonic(), None
+        while True:
+            try:
+                stdout, stderr = proc.communicate(timeout=poll_seconds)
+                break
+            except subprocess.TimeoutExpired:
+                if time.monotonic() - started > timeout:
+                    stopped = f"Error: the program ran longer than {timeout} seconds and was stopped"
+                elif max_memory_mb and (_rss_mb(proc.pid) or 0) > max_memory_mb:
+                    stopped = f"Error: the program used more than {max_memory_mb} MB of memory and was stopped"
+                if stopped:
+                    _kill(proc)
+                    stdout, stderr = proc.communicate()
+                    break
+        out = stdout + (stderr or "")
+        if stopped:
+            out = (out + "\n" if out else "") + stopped
+        elif proc.returncode:
+            out += f"\n(exit code {proc.returncode})"
         if len(out) > max_output_chars:
-            out = (
-                out[:max_output_chars]
-                + f"\n... ({len(out) - max_output_chars} more characters cut)"
-            )
+            out = out[:max_output_chars] + f"\n... ({len(out) - max_output_chars} more characters cut)"
         return out
 
     return run_python
