@@ -117,10 +117,13 @@ def test_python_tool_runs_in_its_folder_without_secrets(tmp_path, monkeypatch):
 
 
 def test_python_tool_marks_its_programs_disposable(tmp_path):
+    from aix.tools import _SAFE_ENV
+
+    base = {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}  # Windows needs SYSTEMROOT
     show = "import os; print(os.environ.get('MEM_GUARD'))"
     assert python_tool(cwd=tmp_path, timeout=30)(show) == "disposable\n"
-    assert python_tool(cwd=tmp_path, timeout=30, env={"PATH": os.environ["PATH"]})(show) == "disposable\n"
-    opted_out = python_tool(cwd=tmp_path, timeout=30, env={"PATH": os.environ["PATH"], "MEM_GUARD": ""})
+    assert python_tool(cwd=tmp_path, timeout=30, env=base)(show) == "disposable\n"
+    opted_out = python_tool(cwd=tmp_path, timeout=30, env={**base, "MEM_GUARD": ""})
     assert opted_out(show) == "\n"
 
 
