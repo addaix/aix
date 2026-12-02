@@ -285,7 +285,12 @@ def _rss_mb(pid: int) -> Optional[float]:
             return None
     if os.name == "posix":
         try:
-            out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout
+            out = subprocess.run(
+                ["ps", "-o", "rss=", "-p", str(pid)],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            ).stdout
             return int(out.strip()) / 1024 if out.strip() else None
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
@@ -342,16 +347,38 @@ def python_tool(
     >>> 'ZeroDivisionError' in run_python("1/0")
     True
     """
-    folder = os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
+    folder = (
+        os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
+    )
     interpreter = python or sys.executable
-    environment = dict(env) if env is not None else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    environment = (
+        dict(env)
+        if env is not None
+        else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+    )
     use_rlimit = bool(max_memory_mb) and sys.platform.startswith("linux")
 
     def run_python(code: str) -> str:
         """Run a Python 3 program and return what it prints (stdout, then stderr)."""
-        argv = [interpreter, "-c", _BOOTSTRAP, str(int(max_memory_mb)), code] if use_rlimit else [interpreter, "-c", code]
-        group = {"start_new_session": True} if os.name == "posix" else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
-        proc = subprocess.Popen(argv, cwd=folder, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **group)
+        argv = (
+            [interpreter, "-c", _BOOTSTRAP, str(int(max_memory_mb)), code]
+            if use_rlimit
+            else [interpreter, "-c", code]
+        )
+        group = (
+            {"start_new_session": True}
+            if os.name == "posix"
+            else {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)}
+        )
+        proc = subprocess.Popen(
+            argv,
+            cwd=folder,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            **group,
+        )
         started, stopped = time.monotonic(), None
         while True:
             try:
@@ -372,7 +399,10 @@ def python_tool(
         elif proc.returncode:
             out += f"\n(exit code {proc.returncode})"
         if len(out) > max_output_chars:
-            out = out[:max_output_chars] + f"\n... ({len(out) - max_output_chars} more characters cut)"
+            out = (
+                out[:max_output_chars]
+                + f"\n... ({len(out) - max_output_chars} more characters cut)"
+            )
         return out
 
     return run_python
