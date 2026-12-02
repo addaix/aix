@@ -251,8 +251,20 @@ _SAFE_ENV = (
 )  # fmt: skip
 
 
+#: Added to the environment of every program ``python_tool`` runs, so a machine-wide
+#: memory guard may stop it without asking when memory runs short: by convention a
+#: process whose environment (or an ancestor's) holds ``MEM_GUARD=disposable`` is
+#: disposable. Pass ``env={..., "MEM_GUARD": ""}`` to opt a tool out.
+DISPOSABLE_ENV = {"MEM_GUARD": "disposable"}
+
+
 _BOOTSTRAP = """\
 import resource, sys
+try:  # Linux: be the first process the kernel's OOM killer takes
+    with open("/proc/self/oom_score_adj", "w") as f:
+        f.write("1000")
+except OSError:
+    pass
 limit = int(sys.argv[1]) * 1024 * 1024
 try:
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
@@ -331,7 +343,9 @@ def python_tool(
             packages are importable).
         env: The program's environment (default: only ``PATH``, ``HOME``,
             locale, virtualenv and Windows system variables, so no API key
-            reaches it).
+            reaches it). :data:`DISPOSABLE_ENV` is added either way, marking
+            the program for a machine-wide memory guard; on Linux the program
+            also makes itself the OOM killer's first choice.
         max_output_chars: Output past this is cut.
         poll_seconds: How often the time and memory are checked.
 
@@ -351,11 +365,14 @@ def python_tool(
         os.fspath(cwd) if cwd is not None else tempfile.mkdtemp(prefix="aix-python-")
     )
     interpreter = python or sys.executable
-    environment = (
-        dict(env)
-        if env is not None
-        else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
-    )
+    environment = {
+        **DISPOSABLE_ENV,
+        **(
+            dict(env)
+            if env is not None
+            else {k: os.environ[k] for k in _SAFE_ENV if k in os.environ}
+        ),
+    }
     use_rlimit = bool(max_memory_mb) and sys.platform.startswith("linux")
 
     def run_python(code: str) -> str:

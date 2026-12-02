@@ -116,6 +116,14 @@ def test_python_tool_runs_in_its_folder_without_secrets(tmp_path, monkeypatch):
     assert out == "None\n" and (tmp_path / "f.txt").read_text() == "hi"
 
 
+def test_python_tool_marks_its_programs_disposable(tmp_path):
+    show = "import os; print(os.environ.get('MEM_GUARD'))"
+    assert python_tool(cwd=tmp_path, timeout=30)(show) == "disposable\n"
+    assert python_tool(cwd=tmp_path, timeout=30, env={"PATH": os.environ["PATH"]})(show) == "disposable\n"
+    opted_out = python_tool(cwd=tmp_path, timeout=30, env={"PATH": os.environ["PATH"], "MEM_GUARD": ""})
+    assert opted_out(show) == "\n"
+
+
 def test_python_tool_errors_and_timeout():
     run_python = python_tool(timeout=1)
     assert "(exit code 1)" in run_python("raise SystemExit(1)")
