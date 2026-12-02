@@ -373,10 +373,14 @@ def claude_cli_agent(
     ``popen`` is the ``subprocess.Popen`` seam.
     """
     if not is_claude_cli_model(model):
-        raise ValueError(f"Not a claude-cli/ model: {model!r} (e.g. 'claude-cli/sonnet')")
+        raise ValueError(
+            f"Not a claude-cli/ model: {model!r} (e.g. 'claude-cli/sonnet')"
+        )
     name = model[len(CLAUDE_CLI_PREFIX) :]
     if not name or name.startswith("-") or any(c.isspace() for c in name):
-        raise ValueError(f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')")
+        raise ValueError(
+            f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')"
+        )
     if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
         raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
     builtin_tools = list(builtin_tools)
@@ -426,7 +430,9 @@ def claude_cli_agent(
             allowed_tools=allowed_tools, max_turns=int(max_turns),
             max_budget_usd=max_budget_usd,
         )  # fmt: skip
-        with open(os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8") as errors:
+        with open(
+            os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8"
+        ) as errors:
             proc = (popen or subprocess.Popen)(
                 argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors,
                 text=True, encoding="utf-8", errors="replace", env=env, cwd=workdir,
@@ -492,8 +498,16 @@ def claude_cli_agent(
                                 )  # fmt: skip
                     elif kind == "assistant":
                         for part in (event.get("message") or {}).get("content") or []:
-                            if isinstance(part, dict) and part.get("type") == "tool_use":
-                                calls.append({"name": part.get("name"), "input": part.get("input")})
+                            if (
+                                isinstance(part, dict)
+                                and part.get("type") == "tool_use"
+                            ):
+                                calls.append(
+                                    {
+                                        "name": part.get("name"),
+                                        "input": part.get("input"),
+                                    }
+                                )
                     elif kind == "result":
                         cost[0] = float(event.get("total_cost_usd") or cost[0])
                         if expected is not None and not listed:
@@ -509,7 +523,11 @@ def claude_cli_agent(
             def completed(event: dict, what: str) -> dict:
                 reason = _stop_reason(event)
                 if reason:
-                    detail = event.get("result") or event.get("errors") or event.get("subtype")
+                    detail = (
+                        event.get("result")
+                        or event.get("errors")
+                        or event.get("subtype")
+                    )
                     raise AgentStopped(
                         f"{model}: {what} stopped ({reason}): {str(detail)[:200]}",
                         reason=reason, run=so_far(event),
