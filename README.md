@@ -863,7 +863,7 @@ Built with:
 - [LiteLLM](https://github.com/BerriAI/litellm) - Multi-provider backend
 - [i2](https://github.com/i2mint/i2) - Signature manipulation utilities
 - [dol](https://github.com/i2mint/dol) - Storage abstraction patterns
-- [oa](https://github.com/thorwhalen/oa) - OpenAI facade inspiration
+- [oa](https://github.com/addaix/oa) - OpenAI facade inspiration
 
 ## What AIX is NOT
 
