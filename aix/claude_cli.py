@@ -345,6 +345,7 @@ def claude_cli_agent(
     max_turns: int = DFLT_AGENT_MAX_TURNS,
     max_budget_usd: Optional[float] = None,
     timeout: float = 600,
+    env: Optional[Mapping[str, str]] = None,
     popen: Optional[Callable[..., Any]] = None,
 ) -> AgentRun:
     """Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.
@@ -370,6 +371,18 @@ def claude_cli_agent(
     the whole process) and ``timeout`` seconds for the whole run. A run that does not
     complete raises :class:`AgentStopped` (:class:`AgentTimeout` for the time limit,
     after the CLI and its servers are killed), which carries what the run had done.
+
+    ``env`` is the environment ``claude`` runs in (default: this process's, without
+    the API credential variables). **The MCP servers inherit ``claude``'s environment**,
+    on top of the ``env`` of their own entry in ``mcp_servers``, so by default a server
+    sees every variable of the caller. Pass a mapping to give ``claude`` (and so its
+    servers) only that. A signed-in ``claude`` was measured to need ``HOME``, ``USER``,
+    ``LOGNAME``, ``PATH``, ``TMPDIR``, ``LANG``, ``SHELL`` and ``TERM`` (and
+    ``CLAUDE_CONFIG_DIR`` when set) on macOS; ``HOME`` and ``PATH`` are the minimum to
+    try elsewhere. ``claude`` itself is found on this process's ``PATH``. The API credential
+    variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is
+    added, whatever you pass.
+
     ``popen`` is the ``subprocess.Popen`` seam.
     """
     if not is_claude_cli_model(model):
@@ -392,9 +405,13 @@ def claude_cli_agent(
             if expected is not None
             else [f"mcp__{server}__*" for server in servers] + builtin_tools
         )
-    env = {k: v for k, v in os.environ.items() if k not in _API_CREDENTIAL_VARS}
+    child_env = {
+        k: v
+        for k, v in (os.environ if env is None else env).items()
+        if k not in _API_CREDENTIAL_VARS
+    }
     # The signed-in account's connectors (mail, chat...) stay out of an agent run.
-    env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
+    child_env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
     started = time.monotonic()
     deadline = started + timeout
     seen_tools: list[str] = []
@@ -430,12 +447,14 @@ def claude_cli_agent(
             allowed_tools=allowed_tools, max_turns=int(max_turns),
             max_budget_usd=max_budget_usd,
         )  # fmt: skip
+        if env is not None:  # Popen finds argv[0] on the PATH of *env*, not of this process
+            argv[0] = shutil.which("claude") or argv[0]
         with open(
             os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8"
         ) as errors:
             proc = (popen or subprocess.Popen)(
                 argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=errors,
-                text=True, encoding="utf-8", errors="replace", env=env, cwd=workdir,
+                text=True, encoding="utf-8", errors="replace", env=child_env, cwd=workdir,
                 start_new_session=True,
             )  # fmt: skip
             events: queue.Queue = queue.Queue()
