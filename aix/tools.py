@@ -328,6 +328,9 @@ def _kill(proc: subprocess.Popen) -> None:
         pass
 
 
+EMPTY_OUTPUT_NOTE = "(the program printed nothing; use print() to show a value)"
+
+
 def python_tool(
     *,
     cwd: Optional[Union[str, os.PathLike]] = None,
@@ -337,6 +340,7 @@ def python_tool(
     env: Optional[Mapping[str, str]] = None,
     max_output_chars: int = 20_000,
     poll_seconds: float = 0.2,
+    empty_note: Optional[str] = EMPTY_OUTPUT_NOTE,
 ) -> Callable[[str], str]:
     """A ``run_python(code)`` tool: runs a Python 3 program in a subprocess.
 
@@ -356,6 +360,11 @@ def python_tool(
             also makes itself the OOM killer's first choice.
         max_output_chars: Output past this is cut.
         poll_seconds: How often the time and memory are checked.
+        empty_note: What to return when the program exits normally with no
+            output at all (default: a one-line reminder to ``print()``; a bare
+            last expression is not shown, and a model that does not know it
+            reruns the same program until it runs out of turns). ``None``
+            returns the empty string.
 
     A stopped program's result starts with ``"Error: the program"`` and says
     which limit it hit, so the model can change its approach (and a caller can
@@ -423,6 +432,8 @@ def python_tool(
             out = (out + "\n" if out else "") + stopped
         elif proc.returncode:
             out += f"\n(exit code {proc.returncode})"
+        elif not out and empty_note is not None:
+            out = empty_note
         if len(out) > max_output_chars:
             out = (
                 out[:max_output_chars]
