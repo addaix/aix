@@ -74,7 +74,7 @@ the whole conversation (to continue it, or to log it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
+### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
@@ -94,6 +94,11 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
+  * **empty_note** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – What to return when the program exits normally with no
+    output at all (default: a one-line reminder to `print()`; a bare
+    last expression is not shown, and a model that does not know it
+    reruns the same program until it runs out of turns). `None`
+    returns the empty string.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 

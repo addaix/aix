@@ -614,6 +614,9 @@
         <span class="k">pass</span>
 
 
+<span class="n">EMPTY_OUTPUT_NOTE</span> <span class="o">=</span> <span class="s2">"(the program printed nothing; use print() to show a value)"</span>
+
+
 <div class="viewcode-block" id="python_tool">
 <a class="viewcode-back" href="../../_autosummary/aix.tools.html#aix.python_tool">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">python_tool</span><span class="p">(</span>
@@ -625,6 +628,7 @@
     <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_output_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20_000</span><span class="p">,</span>
     <span class="n">poll_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.2</span><span class="p">,</span>
+    <span class="n">empty_note</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">EMPTY_OUTPUT_NOTE</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""A ``run_python(code)`` tool: runs a Python 3 program in a subprocess.</span>
 
@@ -644,6 +648,11 @@
 <span class="sd">            also makes itself the OOM killer's first choice.</span>
 <span class="sd">        max_output_chars: Output past this is cut.</span>
 <span class="sd">        poll_seconds: How often the time and memory are checked.</span>
+<span class="sd">        empty_note: What to return when the program exits normally with no</span>
+<span class="sd">            output at all (default: a one-line reminder to ``print()``; a bare</span>
+<span class="sd">            last expression is not shown, and a model that does not know it</span>
+<span class="sd">            reruns the same program until it runs out of turns). ``None``</span>
+<span class="sd">            returns the empty string.</span>
 
 <span class="sd">    A stopped program's result starts with ``"Error: the program"`` and says</span>
 <span class="sd">    which limit it hit, so the model can change its approach (and a caller can</span>
@@ -711,6 +720,8 @@
             <span class="n">out</span> <span class="o">=</span> <span class="p">(</span><span class="n">out</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="k">if</span> <span class="n">out</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span> <span class="o">+</span> <span class="n">stopped</span>
         <span class="k">elif</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">(exit code </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">out</span> <span class="ow">and</span> <span class="n">empty_note</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">out</span> <span class="o">=</span> <span class="n">empty_note</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_output_chars</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="n">out</span><span class="p">[:</span><span class="n">max_output_chars</span><span class="p">]</span>
@@ -748,7 +759,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=652a1296"></script>
+</div><script src="../../_static/documentation_options.js?v=cc6a66f0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

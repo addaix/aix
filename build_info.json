@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-02T15:48:30Z",
+  "built_at": "2026-12-05T19:06:08Z",
   "package": {
     "name": "aix",
-    "version": "0.0.76",
+    "version": "0.0.77",
     "display_name": "aix",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "9d44ec64c0d74b144c94743fbffcd672db197a88",
-    "short_commit": "9d44ec6",
+    "commit": "39c24bf63addbba9150002ff452b08e9a2853e63",
+    "short_commit": "39c24bf",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/aix",
-    "commit_url": "https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88",
+    "commit_url": "https://github.com/addaix/aix/commit/39c24bf63addbba9150002ff452b08e9a2853e63",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/aix",
-    "sha": "9d44ec64c0d74b144c94743fbffcd672db197a88",
+    "sha": "39c24bf63addbba9150002ff452b08e9a2853e63",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "46918618592",
-    "run_url": "https://github.com/addaix/aix/actions/runs/46918618592",
+    "run_id": "47557371635",
+    "run_url": "https://github.com/addaix/aix/actions/runs/47557371635",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.25",
+    "epythet": "0.2.26",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.76",
+    "latest": "0.0.77",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/aix && cd aix\ngit checkout 9d44ec64c0d74b144c94743fbffcd672db197a88\npip install \"epythet==0.2.25\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/aix && cd aix\ngit checkout 39c24bf63addbba9150002ff452b08e9a2853e63\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

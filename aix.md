@@ -1,4 +1,4 @@
-> built 2026-12-02 15:48 UTC from 9d44ec6 (master) · aix 0.0.76. Details: build_info.json
+> built 2026-12-05 19:06 UTC from 39c24bf (master) · aix 0.0.77. Details: build_info.json
 
 # index.html.md
 
@@ -855,7 +855,7 @@ for model_id in ["gpt-4o-mini", "claude-sonnet-4", "gemini-1.5-flash"]:
 
 - **API Reference**: See docstrings in each module
 - **Examples**: Check `examples/` directory
-- **GitHub**: https://github.com/thorwhalen/aix
+- **GitHub**: https://github.com/addaix/aix
 
 ## Contributing
 
@@ -872,7 +872,7 @@ Built with:
 - [LiteLLM](https://github.com/BerriAI/litellm) - Multi-provider backend
 - [i2](https://github.com/i2mint/i2) - Signature manipulation utilities
 - [dol](https://github.com/i2mint/dol) - Storage abstraction patterns
-- [oa](https://github.com/thorwhalen/oa) - OpenAI facade inspiration
+- [oa](https://github.com/addaix/oa) - OpenAI facade inspiration
 
 ## What AIX is NOT
 
@@ -6280,7 +6280,7 @@ This is an explicit alias for prompt_func without output_schema.
 True
 ```
 
-### aix.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
+### aix.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
@@ -6300,6 +6300,11 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
+  * **empty_note** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – What to return when the program exits normally with no
+    output at all (default: a one-line reminder to `print()`; a bare
+    last expression is not shown, and a model that does not know it
+    reruns the same program until it runs out of turns). `None`
+    returns the empty string.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
@@ -8060,7 +8065,7 @@ the whole conversation (to continue it, or to log it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2)
+### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
@@ -8080,6 +8085,11 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
     also makes itself the OOM killer’s first choice.
   * **max_output_chars** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Output past this is cut.
   * **poll_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – How often the time and memory are checked.
+  * **empty_note** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – What to return when the program exits normally with no
+    output at all (default: a one-line reminder to `print()`; a bare
+    last expression is not shown, and a model that does not know it
+    reruns the same program until it runs out of turns). `None`
+    returns the empty string.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
@@ -8834,7 +8844,7 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-02 15:48 UTC** from commit <a href="https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88"><code>9d44ec6</code></a> on branch <code>master</code>, for **aix 0.0.76** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 19:06 UTC** from commit <a href="https://github.com/addaix/aix/commit/39c24bf63addbba9150002ff452b08e9a2853e63"><code>39c24bf</code></a> on branch <code>master</code>, for **aix 0.0.77** (from <code>pyproject.toml</code>).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -8843,7 +8853,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/9d44ec64c0d74b144c94743fbffcd672db197a88"><code>9d44ec64c0d74b144c94743fbffcd672db197a88</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/39c24bf63addbba9150002ff452b08e9a2853e63"><code>39c24bf63addbba9150002ff452b08e9a2853e63</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8854,15 +8864,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/46918618592">46918618592</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47557371635">47557371635</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>9d44ec64c0d74b144c94743fbffcd672db197a88</code> (in the history of the built commit) |
+| Event commit | <code>39c24bf63addbba9150002ff452b08e9a2853e63</code> (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.25  |
+| epythet  | 0.2.26  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -8881,14 +8891,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.76/">0.0.76</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/aix/0.0.77/">0.0.77</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 9d44ec64c0d74b144c94743fbffcd672db197a88
-pip install "epythet==0.2.25"
+git checkout 39c24bf63addbba9150002ff452b08e9a2853e63
+pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 
@@ -8909,16 +8919,16 @@ machine-readable copies of this documentation.
 
 Files agents read before working in this repository.
 
-- [`.claude/CLAUDE.md`](https://github.com/thorwhalen/aix/tree/HEAD/.claude/CLAUDE.md): read by Claude Code
+- [`.claude/CLAUDE.md`](https://github.com/addaix/aix/tree/HEAD/.claude/CLAUDE.md): read by Claude Code
 
 ## Machine-readable documentation
 
 This site publishes the same documentation in forms that fit an agent’s context window:
 
-- [`llms.txt`](https://thorwhalen.github.io/aix/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
-- [`aix.md`](https://thorwhalen.github.io/aix/aix.md): the whole documentation as one Markdown file
+- [`llms.txt`](https://addaix.github.io/aix/llms.txt): an index of every page with a one-line description ([llms.txt](https://llmstxt.org) format)
+- [`aix.md`](https://addaix.github.io/aix/aix.md): the whole documentation as one Markdown file
 - `<page>.html.md`: a rendered Markdown twin of every page, advertised from each page’s `<head>` with `<link rel="alternate" type="text/markdown">`
-- [`objects.inv`](https://thorwhalen.github.io/aix/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
+- [`objects.inv`](https://addaix.github.io/aix/objects.inv): the Sphinx inventory: a symbol-to-URL index (`sphobjinv convert plain objects.inv -`)
 
 
 # api.html.md
