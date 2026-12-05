@@ -135,6 +135,19 @@ def test_python_tool_errors_and_timeout():
     assert out.startswith("started") and out.endswith("longer than 1 seconds and was stopped")
 
 
+def test_python_tool_notes_a_program_that_printed_nothing(tmp_path):
+    from aix.tools import EMPTY_OUTPUT_NOTE
+
+    bare = "x = 1\nx"  # a bare last expression prints nothing in a script
+    assert python_tool(cwd=tmp_path, timeout=30)(bare) == EMPTY_OUTPUT_NOTE
+    assert python_tool(cwd=tmp_path, timeout=30, empty_note="nothing")(bare) == "nothing"
+    assert python_tool(cwd=tmp_path, timeout=30, empty_note=None)(bare) == ""
+    # a program that printed, or failed, is left alone
+    assert python_tool(cwd=tmp_path, timeout=30)("print('hi')") == "hi\n"
+    assert "(exit code 3)" in python_tool(cwd=tmp_path, timeout=30)("raise SystemExit(3)")
+    assert python_tool(cwd=tmp_path, timeout=30)("print(end='')") == EMPTY_OUTPUT_NOTE
+
+
 def test_python_tool_stops_a_program_that_eats_memory():
     if os.name != "posix":
         pytest.importorskip("psutil")  # the reaper reads memory with psutil on Windows
