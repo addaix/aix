@@ -447,7 +447,9 @@ def claude_cli_agent(
             allowed_tools=allowed_tools, max_turns=int(max_turns),
             max_budget_usd=max_budget_usd,
         )  # fmt: skip
-        if env is not None:  # Popen finds argv[0] on the PATH of *env*, not of this process
+        if (
+            env is not None
+        ):  # Popen finds argv[0] on the PATH of *env*, not of this process
             argv[0] = shutil.which("claude") or argv[0]
         with open(
             os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8"
