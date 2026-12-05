@@ -1,4 +1,4 @@
-> built 2026-12-05 19:06 UTC from 39c24bf (master) · aix 0.0.77. Details: build_info.json
+> built 2026-12-05 19:11 UTC from 57cc4cc (master) · aix 0.0.78. Details: build_info.json
 
 # index.html.md
 
@@ -2919,7 +2919,7 @@ Raise `RuntimeError` with an install hint when `claude` is not on PATH.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, popen=None)
+### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, popen=None)
 
 Run `prompt` as an agent through `claude -p`, with only the tools you name.
 
@@ -2944,6 +2944,18 @@ Limits: `max_turns` (per message), `max_budget_usd` (the CLI’s own estimate, f
 the whole process) and `timeout` seconds for the whole run. A run that does not
 complete raises [`AgentStopped`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentStopped) ([`AgentTimeout`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentTimeout) for the time limit,
 after the CLI and its servers are killed), which carries what the run had done.
+
+`env` is the environment `claude` runs in (default: this process’s, without
+the API credential variables). \*\*The MCP servers inherit `claude`’s environment\*\*,
+on top of the `env` of their own entry in `mcp_servers`, so by default a server
+sees every variable of the caller. Pass a mapping to give `claude` (and so its
+servers) only that. A signed-in `claude` was measured to need `HOME`, `USER`,
+`LOGNAME`, `PATH`, `TMPDIR`, `LANG`, `SHELL` and `TERM` (and
+`CLAUDE_CONFIG_DIR` when set) on macOS; `HOME` and `PATH` are the minimum to
+try elsewhere. `claude` itself is found on this process’s `PATH`. The API credential
+variables are removed from it too, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is
+added, whatever you pass.
+
 `popen` is the `subprocess.Popen` seam.
 
 * **Return type:**
@@ -8844,16 +8856,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-05 19:06 UTC** from commit <a href="https://github.com/addaix/aix/commit/39c24bf63addbba9150002ff452b08e9a2853e63"><code>39c24bf</code></a> on branch <code>master</code>, for **aix 0.0.77** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-05 19:11 UTC** from commit <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc</code></a> on branch <code>master</code>, for **aix 0.0.78** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.78) is behind the latest release on PyPI (0.0.79): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/39c24bf63addbba9150002ff452b08e9a2853e63"><code>39c24bf63addbba9150002ff452b08e9a2853e63</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8864,9 +8878,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47557371635">47557371635</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47557890718">47557890718</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>39c24bf63addbba9150002ff452b08e9a2853e63</code> (in the history of the built commit) |
+| Event commit | <code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8891,13 +8905,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.77/">0.0.77</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, newer than the documented version (0.0.78).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 39c24bf63addbba9150002ff452b08e9a2853e63
+git checkout 57cc4cc84f6437a02dce7db97a501e1e7c2b245e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

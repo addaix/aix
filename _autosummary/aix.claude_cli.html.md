@@ -128,7 +128,7 @@ Raise `RuntimeError` with an install hint when `claude` is not on PATH.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, popen=None)
+### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, popen=None)
 
 Run `prompt` as an agent through `claude -p`, with only the tools you name.
 
@@ -153,6 +153,18 @@ Limits: `max_turns` (per message), `max_budget_usd` (the CLI’s own estimate, f
 the whole process) and `timeout` seconds for the whole run. A run that does not
 complete raises [`AgentStopped`](#aix.claude_cli.AgentStopped) ([`AgentTimeout`](#aix.claude_cli.AgentTimeout) for the time limit,
 after the CLI and its servers are killed), which carries what the run had done.
+
+`env` is the environment `claude` runs in (default: this process’s, without
+the API credential variables). \*\*The MCP servers inherit `claude`’s environment\*\*,
+on top of the `env` of their own entry in `mcp_servers`, so by default a server
+sees every variable of the caller. Pass a mapping to give `claude` (and so its
+servers) only that. A signed-in `claude` was measured to need `HOME`, `USER`,
+`LOGNAME`, `PATH`, `TMPDIR`, `LANG`, `SHELL` and `TERM` (and
+`CLAUDE_CONFIG_DIR` when set) on macOS; `HOME` and `PATH` are the minimum to
+try elsewhere. `claude` itself is found on this process’s `PATH`. The API credential
+variables are removed from it too, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is
+added, whatever you pass.
+
 `popen` is the `subprocess.Popen` seam.
 
 * **Return type:**

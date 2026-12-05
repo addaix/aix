@@ -645,6 +645,7 @@
     <span class="n">max_turns</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_AGENT_MAX_TURNS</span><span class="p">,</span>
     <span class="n">max_budget_usd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">600</span><span class="p">,</span>
+    <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">popen</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AgentRun</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.</span>
@@ -670,6 +671,18 @@
 <span class="sd">    the whole process) and ``timeout`` seconds for the whole run. A run that does not</span>
 <span class="sd">    complete raises :class:`AgentStopped` (:class:`AgentTimeout` for the time limit,</span>
 <span class="sd">    after the CLI and its servers are killed), which carries what the run had done.</span>
+
+<span class="sd">    ``env`` is the environment ``claude`` runs in (default: this process's, without</span>
+<span class="sd">    the API credential variables). **The MCP servers inherit ``claude``'s environment**,</span>
+<span class="sd">    on top of the ``env`` of their own entry in ``mcp_servers``, so by default a server</span>
+<span class="sd">    sees every variable of the caller. Pass a mapping to give ``claude`` (and so its</span>
+<span class="sd">    servers) only that. A signed-in ``claude`` was measured to need ``HOME``, ``USER``,</span>
+<span class="sd">    ``LOGNAME``, ``PATH``, ``TMPDIR``, ``LANG``, ``SHELL`` and ``TERM`` (and</span>
+<span class="sd">    ``CLAUDE_CONFIG_DIR`` when set) on macOS; ``HOME`` and ``PATH`` are the minimum to</span>
+<span class="sd">    try elsewhere. ``claude`` itself is found on this process's ``PATH``. The API credential</span>
+<span class="sd">    variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is</span>
+<span class="sd">    added, whatever you pass.</span>
+
 <span class="sd">    ``popen`` is the ``subprocess.Popen`` seam.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
@@ -692,9 +705,13 @@
             <span class="k">if</span> <span class="n">expected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
             <span class="k">else</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"mcp__</span><span class="si">{</span><span class="n">server</span><span class="si">}</span><span class="s2">__*"</span> <span class="k">for</span> <span class="n">server</span> <span class="ow">in</span> <span class="n">servers</span><span class="p">]</span> <span class="o">+</span> <span class="n">builtin_tools</span>
         <span class="p">)</span>
-    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_API_CREDENTIAL_VARS</span><span class="p">}</span>
+    <span class="n">child_env</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_API_CREDENTIAL_VARS</span>
+    <span class="p">}</span>
     <span class="c1"># The signed-in account's connectors (mail, chat...) stay out of an agent run.</span>
-    <span class="n">env</span><span class="p">[</span><span class="s2">"ENABLE_CLAUDEAI_MCP_SERVERS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>
+    <span class="n">child_env</span><span class="p">[</span><span class="s2">"ENABLE_CLAUDEAI_MCP_SERVERS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>
     <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
     <span class="n">deadline</span> <span class="o">=</span> <span class="n">started</span> <span class="o">+</span> <span class="n">timeout</span>
     <span class="n">seen_tools</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -730,12 +747,14 @@
             <span class="n">allowed_tools</span><span class="o">=</span><span class="n">allowed_tools</span><span class="p">,</span> <span class="n">max_turns</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">max_turns</span><span class="p">),</span>
             <span class="n">max_budget_usd</span><span class="o">=</span><span class="n">max_budget_usd</span><span class="p">,</span>
         <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+        <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># Popen finds argv[0] on the PATH of *env*, not of this process</span>
+            <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span>
             <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">neutral</span><span class="p">,</span> <span class="s2">"stderr.txt"</span><span class="p">),</span> <span class="s2">"w+"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
         <span class="p">)</span> <span class="k">as</span> <span class="n">errors</span><span class="p">:</span>
             <span class="n">proc</span> <span class="o">=</span> <span class="p">(</span><span class="n">popen</span> <span class="ow">or</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">)(</span>
                 <span class="n">argv</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span> <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">PIPE</span><span class="p">,</span> <span class="n">stderr</span><span class="o">=</span><span class="n">errors</span><span class="p">,</span>
-                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">workdir</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">child_env</span><span class="p">,</span> <span class="n">cwd</span><span class="o">=</span><span class="n">workdir</span><span class="p">,</span>
                 <span class="n">start_new_session</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>  <span class="c1"># fmt: skip</span>
             <span class="n">events</span><span class="p">:</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span> <span class="o">=</span> <span class="n">queue</span><span class="o">.</span><span class="n">Queue</span><span class="p">()</span>
@@ -879,7 +898,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=cc6a66f0"></script>
+</div><script src="../../_static/documentation_options.js?v=6e1d97b7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
