@@ -243,6 +243,30 @@ def test_an_agent_run_has_only_the_named_tools_and_limits(monkeypatch):
     assert result.usage == {"output_tokens": 7}
 
 
+def test_an_agent_env_is_the_whole_environment_given(monkeypatch):
+    monkeypatch.setenv("UNRELATED_SERVICE_TOKEN", "must-not-reach-servers")
+    given = {"PATH": "/bin", "HOME": "/h", "ANTHROPIC_API_KEY": "sk-x"}
+    snapshot = dict(given)
+    made, run = _agent(monkeypatch, inits=[TOOLS], env=given, replies=[{"text": "ok"}])
+    run("hi")
+    assert made[0].kw["env"] == {"PATH": "/bin", "HOME": "/h", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
+    assert given == snapshot  # the caller's mapping is not changed
+
+
+def test_a_given_env_without_a_path_still_finds_claude(monkeypatch):
+    monkeypatch.setattr(claude_cli.shutil, "which", lambda name: f"/opt/bin/{name}")
+    made, run = _agent(monkeypatch, inits=[TOOLS], env={}, replies=[{"text": "ok"}])
+    run("hi")
+    assert made[0].argv[0] == "/opt/bin/claude"
+
+
+def test_an_agent_env_defaults_to_the_callers(monkeypatch):
+    monkeypatch.setenv("UNRELATED_SERVICE_TOKEN", "t")
+    made, run = _agent(monkeypatch, inits=[TOOLS], replies=[{"text": "ok"}])
+    run("hi")
+    assert made[0].kw["env"]["UNRELATED_SERVICE_TOKEN"] == "t"
+
+
 def test_a_checked_run_sends_the_prompt_only_after_the_tool_list_matches(monkeypatch):
     made, run = _agent(
         monkeypatch, inits=[TOOLS, TOOLS], expect_tools=TOOLS,
