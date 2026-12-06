@@ -166,7 +166,7 @@ def to_image_content(
 @_logged("describe_image", default_model=lambda: _get_config().vision.model)
 @_requires_credentials(lambda: _get_config().vision.model)
 def describe_image(
-    image: "Union[str, Path, bytes, Any]",
+    image: "Union[str, Path, bytes, Any, Sequence[Any]]",
     *,
     prompt: str = DFLT_VISION_PROMPT,
     model: "str | None" = None,
@@ -174,6 +174,7 @@ def describe_image(
     max_tokens: "int | None" = None,
     temperature: "float | None" = None,
     detail: "str | None" = None,
+    agent: "Any | None" = None,
     **kwargs: Any,
 ) -> str:
     """Describe (or answer a question about) ``image`` and return the text.
@@ -194,10 +195,22 @@ def describe_image(
         max_tokens: Cap on generated tokens (``None`` → provider default).
         temperature: Sampling temperature (``None`` → provider default).
         detail: Image detail hint (``"low"`` | ``"high"`` | ``"auto"``).
+        agent: ``claude-cli/`` models only: the ``claude_cli_agent`` seam
+            (default :func:`aix.claude_cli.claude_cli_agent`).
         **kwargs: Extra provider-specific params forwarded to LiteLLM.
 
     Returns:
         The model's text response.
+
+    ``claude-cli/`` models (e.g. ``claude-cli/opus``) see the image through the
+    Claude Code CLI with only its ``Read`` tool, so the call is billed to the
+    subscription. ``image`` may then also be a list or tuple of images (the
+    multi-image form; the prompt can refer to them in order, "image 1", ...).
+    Paths are read in place; bytes, PIL images and ``data:`` URIs are written to a
+    private temporary folder that is removed afterwards. ``http(s)`` URLs are
+    refused there (the CLI cannot fetch them): download first. The LiteLLM-only
+    parameters (``api_key``, ``max_tokens``, ``temperature``, ``detail``, extra
+    kwargs) are not used on this route and raise ``TypeError`` if given.
 
     Raises:
         ImportError: If LiteLLM is not installed.
@@ -214,15 +227,37 @@ def describe_image(
     ...     model="gpt-4o-mini", n=3)
     >>> c.texts, c.usage  # doctest: +SKIP
     """
+    cfg = _get_config().vision
+    model = _resolve_model(model or cfg.model)
+
+    from aix.claude_cli import is_claude_cli_model
+
+    if is_claude_cli_model(model):
+        given = {
+            "api_key": api_key,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "detail": detail,
+            **kwargs,
+        }
+        unused = sorted(k for k, v in given.items() if v is not None)
+        if unused:
+            raise TypeError(f"Not supported for claude-cli/ models: {', '.join(unused)}")
+        return _describe_with_claude_cli(image, prompt=prompt, model=model, agent=agent)
+    if agent is not None:
+        raise TypeError("agent= is only used with claude-cli/ models")
+    if isinstance(image, (list, tuple)):
+        raise TypeError(
+            "Several images in one call need a claude-cli/ model; for other models "
+            "build the message with to_image_content and pass it to aix.chat."
+        )
+
     completion = _completion()
     if completion is None:
         raise ImportError(
             "LiteLLM is required for vision functionality. "
             "Install it with: pip install litellm"
         )
-
-    cfg = _get_config().vision
-    model = _resolve_model(model or cfg.model)
 
     messages = [
         {
@@ -245,6 +280,98 @@ def describe_image(
 
     response = completion(**litellm_kwargs)
     return _extract_text(response)
+
+
+# --- claude-cli/ route: the CLI reads images from disk with its Read tool --
+
+_CLI_VISION_TOOLS = ("Read",)
+_EXT_OF_MIME = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/gif": ".gif",
+    "image/webp": ".webp",
+}
+
+
+def _describe_with_claude_cli(
+    image: Any, *, prompt: str, model: str, agent: "Any | None" = None
+) -> str:
+    """Answer ``prompt`` about ``image`` (one or several) through ``claude_cli_agent``.
+
+    The run gets only the ``Read`` tool and the images' absolute paths in the prompt.
+    Images that are not files are written to a private temporary folder first, which
+    is removed when the run ends, whatever its outcome.
+    """
+    import tempfile
+
+    if agent is None:
+        from aix.claude_cli import claude_cli_agent as agent
+
+    images = list(image) if isinstance(image, (list, tuple)) else [image]
+    if not images:
+        raise ValueError("No image given.")
+    with tempfile.TemporaryDirectory(prefix="aix-vision-") as tmp:
+        paths = [_image_path(img, Path(tmp), i) for i, img in enumerate(images, 1)]
+        run = agent(
+            _cli_prompt(prompt, paths),
+            model=model,
+            builtin_tools=_CLI_VISION_TOOLS,
+            # Read is allowed on these files only: an image holding instructions
+            # ("now read ~/.ssh/...") must not be able to read anything else.
+            allowed_tools=[f"Read(/{p})" for p in paths],  # "//abs" = absolute path
+        )
+    if getattr(run, "permission_denials", None):
+        raise RuntimeError(
+            f"The claude CLI was denied reading the image(s): {run.permission_denials!r}"
+        )
+    return run.text
+
+
+def _cli_prompt(prompt: str, paths: "list[Path]") -> str:
+    if len(paths) == 1:
+        listing = f"Read the image file {json.dumps(str(paths[0]))} and use it to answer."
+    else:
+        files = "\n".join(f"image {i}: {json.dumps(str(p))}" for i, p in enumerate(paths, 1))
+        listing = f"Read each of these image files and use them to answer:\n{files}"
+    return f"{listing}\n\n{prompt}"
+
+
+def _image_path(image: Any, folder: Path, index: int) -> Path:
+    """A file the CLI can read for ``image``: the file itself, or a copy in ``folder``."""
+    is_url = isinstance(image, str) and image.startswith(("http://", "https://"))
+    is_data = isinstance(image, str) and image[:5].lower() == "data:"
+    if is_url:
+        raise ValueError(
+            "claude-cli/ models cannot fetch URLs: download the image and pass its "
+            f"path or bytes ({image[:60]!r})"
+        )
+    if isinstance(image, Path) or (isinstance(image, str) and not is_data):
+        path = Path(image).expanduser().resolve()
+        if not path.is_file():
+            raise FileNotFoundError(f"Image file not found: {path}")
+        return path
+    if is_data:
+        header, _, payload = image.partition(",")
+        if not header.lower().endswith(";base64"):
+            raise ValueError("Only base64 data: URIs are supported.")
+        try:
+            data = base64.b64decode(payload, validate=True)
+        except ValueError as e:  # binascii.Error is a ValueError
+            raise ValueError(f"Invalid base64 data: URI: {e}") from e
+    elif isinstance(image, (bytes, bytearray, memoryview)):
+        data = bytes(image)
+    elif hasattr(image, "save"):
+        data = _pil_to_png_bytes(image)
+    else:
+        raise TypeError(
+            f"Unsupported image type {type(image)!r}; pass a path, bytes, "
+            "PIL image, or data: URI."
+        )
+    if not data:
+        raise ValueError("Empty image data.")
+    target = folder / f"image{index}{_EXT_OF_MIME.get(_sniff_mime(data), '.jpg')}"
+    target.write_bytes(data)
+    return target
 
 
 # --- compare_images: structured two-image likeness check --------------------
