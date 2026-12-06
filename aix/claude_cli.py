@@ -63,6 +63,31 @@ UNSUPPORTED_PARAMS = (
 )
 
 
+#: The values ``claude --effort`` accepts (the CLI's reasoning-budget levels).
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+
+def _effort_args(effort: Optional[str]) -> list[str]:
+    """``["--effort", level]`` for a valid ``effort``, ``[]`` for ``None``.
+
+    Raises ``ValueError`` (before any subprocess starts) for any other value.
+
+    >>> _effort_args(None), _effort_args("high")
+    ([], ['--effort', 'high'])
+    >>> _effort_args("huge")
+    Traceback (most recent call last):
+      ...
+    ValueError: effort must be one of low, medium, high, xhigh, max (or None), not 'huge'
+    """
+    if effort is None:
+        return []
+    if not isinstance(effort, str) or effort not in EFFORT_LEVELS:
+        raise ValueError(
+            f"effort must be one of {', '.join(EFFORT_LEVELS)} (or None), not {effort!r}"
+        )
+    return ["--effort", EFFORT_LEVELS[EFFORT_LEVELS.index(effort)]]  # the plain str
+
+
 def is_claude_cli_model(model: Optional[str]) -> bool:
     """Whether ``model`` names this backend.
 
@@ -123,12 +148,18 @@ def claude_cli_complete(
     timeout: float = 600,
     cwd: Optional[str] = None,
     extra_args: Iterable[str] = (),
+    effort: Optional[str] = None,
     runner: Optional[Callable[..., Any]] = None,
 ):
     """Run ``messages`` through ``claude -p`` and return an :class:`aix.chat.Completion`.
 
     ``model`` is ``"claude-cli/<name>"`` (``haiku``, ``sonnet``, ``opus`` or a full id).
-    ``runner`` is the ``subprocess.run`` seam (default: looked up at call time). A CLI error
+    ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's
+    reasoning budget through ``--effort``; any other value raises ``ValueError`` before
+    the CLI starts. ``runner`` is the ``subprocess.run`` seam (default: looked up at
+    call time).
+
+    A CLI error
     (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.
     """
     from aix.chat import Completion, Usage
@@ -138,12 +169,16 @@ def claude_cli_complete(
         raise ValueError(
             f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')"
         )
+    effort_args = _effort_args(effort)
+    extra_args = list(extra_args)
+    if effort_args and "--effort" in extra_args:
+        raise ValueError("Pass the effort once: `effort=`, not also in `extra_args`.")
     system, stdin = _split_messages(messages)
     argv = [
         "claude", "-p", "--model", name, "--output-format", "json",
         "--no-session-persistence", "--tools", "", "--strict-mcp-config",
         "--disable-slash-commands", "--setting-sources", "project",
-        *extra_args,
+        *effort_args, *extra_args,
     ]  # fmt: skip
     if system:
         argv += ["--system-prompt", system]
@@ -286,6 +321,7 @@ def _agent_argv(
     allowed_tools: Iterable[str],
     max_turns: int,
     max_budget_usd: Optional[float],
+    effort: Optional[str] = None,
 ) -> list[str]:
     argv = [
         "claude", "-p", "--model", name,
@@ -304,6 +340,7 @@ def _agent_argv(
         argv += ["--mcp-config", mcp_config]
     if max_budget_usd is not None:
         argv += ["--max-budget-usd", str(max_budget_usd)]
+    argv += _effort_args(effort)
     if system:
         argv += ["--system-prompt", system]
     return argv
@@ -346,6 +383,7 @@ def claude_cli_agent(
     max_budget_usd: Optional[float] = None,
     timeout: float = 600,
     env: Optional[Mapping[str, str]] = None,
+    effort: Optional[str] = None,
     popen: Optional[Callable[..., Any]] = None,
 ) -> AgentRun:
     """Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.
@@ -383,6 +421,10 @@ def claude_cli_agent(
     variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is
     added, whatever you pass.
 
+    ``effort`` (``low``, ``medium``, ``high``, ``xhigh``, ``max``) sets the reasoning
+    budget through ``--effort``; another value raises ``ValueError`` before any process
+    starts.
+
     ``popen`` is the ``subprocess.Popen`` seam.
     """
     if not is_claude_cli_model(model):
@@ -396,6 +438,7 @@ def claude_cli_agent(
         )
     if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
         raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
+    _effort_args(effort)  # fail before anything starts
     builtin_tools = list(builtin_tools)
     servers = dict(mcp_servers or {})
     expected = None if expect_tools is None else set(expect_tools)
@@ -445,7 +488,7 @@ def claude_cli_agent(
         argv = _agent_argv(
             name, system=system, mcp_config=config_path, builtin_tools=builtin_tools,
             allowed_tools=allowed_tools, max_turns=int(max_turns),
-            max_budget_usd=max_budget_usd,
+            max_budget_usd=max_budget_usd, effort=effort,
         )  # fmt: skip
         if (
             env is not None
