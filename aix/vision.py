@@ -244,6 +244,13 @@ def describe_image(
         if unused:
             raise TypeError(f"Not supported for claude-cli/ models: {', '.join(unused)}")
         return _describe_with_claude_cli(image, prompt=prompt, model=model, agent=agent)
+    if agent is not None:
+        raise TypeError("agent= is only used with claude-cli/ models")
+    if isinstance(image, (list, tuple)):
+        raise TypeError(
+            "Several images in one call need a claude-cli/ model; for other models "
+            "build the message with to_image_content and pass it to aix.chat."
+        )
 
     completion = _completion()
     if completion is None:
@@ -306,16 +313,25 @@ def _describe_with_claude_cli(
     with tempfile.TemporaryDirectory(prefix="aix-vision-") as tmp:
         paths = [_image_path(img, Path(tmp), i) for i, img in enumerate(images, 1)]
         run = agent(
-            _cli_prompt(prompt, paths), model=model, builtin_tools=_CLI_VISION_TOOLS
+            _cli_prompt(prompt, paths),
+            model=model,
+            builtin_tools=_CLI_VISION_TOOLS,
+            # Read is allowed on these files only: an image holding instructions
+            # ("now read ~/.ssh/...") must not be able to read anything else.
+            allowed_tools=[f"Read(/{p})" for p in paths],  # "//abs" = absolute path
+        )
+    if getattr(run, "permission_denials", None):
+        raise RuntimeError(
+            f"The claude CLI was denied reading the image(s): {run.permission_denials!r}"
         )
     return run.text
 
 
 def _cli_prompt(prompt: str, paths: "list[Path]") -> str:
     if len(paths) == 1:
-        listing = f"Read the image file {paths[0]} and use it to answer."
+        listing = f"Read the image file {json.dumps(str(paths[0]))} and use it to answer."
     else:
-        files = "\n".join(f"image {i}: {p}" for i, p in enumerate(paths, 1))
+        files = "\n".join(f"image {i}: {json.dumps(str(p))}" for i, p in enumerate(paths, 1))
         listing = f"Read each of these image files and use them to answer:\n{files}"
     return f"{listing}\n\n{prompt}"
 
@@ -323,7 +339,7 @@ def _cli_prompt(prompt: str, paths: "list[Path]") -> str:
 def _image_path(image: Any, folder: Path, index: int) -> Path:
     """A file the CLI can read for ``image``: the file itself, or a copy in ``folder``."""
     is_url = isinstance(image, str) and image.startswith(("http://", "https://"))
-    is_data = isinstance(image, str) and image.startswith("data:")
+    is_data = isinstance(image, str) and image[:5].lower() == "data:"
     if is_url:
         raise ValueError(
             "claude-cli/ models cannot fetch URLs: download the image and pass its "
@@ -336,11 +352,14 @@ def _image_path(image: Any, folder: Path, index: int) -> Path:
         return path
     if is_data:
         header, _, payload = image.partition(",")
-        if not header.endswith(";base64"):
+        if not header.lower().endswith(";base64"):
             raise ValueError("Only base64 data: URIs are supported.")
-        data = base64.b64decode(payload)
-    elif isinstance(image, bytes):
-        data = image
+        try:
+            data = base64.b64decode(payload, validate=True)
+        except ValueError as e:  # binascii.Error is a ValueError
+            raise ValueError(f"Invalid base64 data: URI: {e}") from e
+    elif isinstance(image, (bytes, bytearray, memoryview)):
+        data = bytes(image)
     elif hasattr(image, "save"):
         data = _pil_to_png_bytes(image)
     else:
@@ -348,6 +367,8 @@ def _image_path(image: Any, folder: Path, index: int) -> Path:
             f"Unsupported image type {type(image)!r}; pass a path, bytes, "
             "PIL image, or data: URI."
         )
+    if not data:
+        raise ValueError("Empty image data.")
     target = folder / f"image{index}{_EXT_OF_MIME.get(_sniff_mime(data), '.jpg')}"
     target.write_bytes(data)
     return target

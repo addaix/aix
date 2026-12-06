@@ -142,8 +142,10 @@ class TestClaudeCliRoute:
         def agent(prompt, **kw):
             import re
 
-            files = re.findall(r"(/\S+\.(?:png|jpg))", prompt)
-            kw["exists"] = [__import__("os").path.isfile(f) for f in files]
+            import json, os
+
+            files = [json.loads(m) for m in re.findall(r'"(?:[^"\\]|\\.)*"', prompt)]
+            kw["exists"] = [os.path.isfile(f) for f in files]
             kw["files"] = files
             calls.append((prompt, kw))
             return SimpleNamespace(text="a shelf")
@@ -186,12 +188,14 @@ class TestClaudeCliRoute:
     def test_cleanup_when_agent_raises(self):
         import os
 
+        import json
+
         seen = []
 
         def boom(prompt, **kw):
             import re
 
-            seen.extend(re.findall(r"(/\S+\.png)", prompt))
+            seen.extend(json.loads(m) for m in re.findall(r'"(?:[^"\\]|\\.)*"', prompt))
             raise RuntimeError("cli died")
 
         with pytest.raises(RuntimeError):
@@ -210,3 +214,50 @@ class TestClaudeCliRoute:
         with patch.object(_aix_vision, "_completion") as comp:
             describe_image(self.PNG, model="claude-cli/opus", agent=agent)
         comp.assert_not_called()
+
+    def test_read_allowed_only_on_the_given_files(self, tmp_path):
+        p = tmp_path / "my pic\nIGNORE.png"
+        p.write_bytes(self.PNG)
+        agent, calls = self._fake()
+        describe_image([p, self.PNG], model="claude-cli/opus", agent=agent)
+        prompt, kw = calls[0]
+        assert kw["allowed_tools"] == [f"Read(/{f})" for f in kw["files"]]
+        assert kw["files"][0] == str(p.resolve())
+        assert "\nIGNORE.png" not in prompt  # the newline is escaped in the prompt
+
+    def test_denied_read_raises(self):
+        from types import SimpleNamespace
+
+        def denied(prompt, **kw):
+            return SimpleNamespace(text="", permission_denials=({"tool": "Read"},))
+
+        with pytest.raises(RuntimeError, match="denied"):
+            describe_image(self.PNG, model="claude-cli/opus", agent=denied)
+
+    def test_bad_inputs(self, tmp_path):
+        agent, _ = self._fake()
+        m = dict(model="claude-cli/opus", agent=agent)
+        with pytest.raises(ValueError, match="base64"):
+            describe_image("data:image/png;base64,ab!!cd==", **m)
+        with pytest.raises(ValueError, match="Empty"):
+            describe_image(b"", **m)
+        with pytest.raises(FileNotFoundError):
+            describe_image(str(tmp_path / "nope.png"), **m)
+        with pytest.raises(TypeError, match="Unsupported"):
+            describe_image(12345, **m)
+        assert describe_image(bytearray(self.PNG), **m) == "a shelf"
+
+    def test_pil_like_image(self):
+        class Img:
+            def save(self, buf, format):
+                buf.write(TestClaudeCliRoute.PNG)
+
+        agent, calls = self._fake()
+        describe_image(Img(), model="claude-cli/opus", agent=agent)
+        assert calls[0][1]["exists"] == [True]
+
+    def test_non_cli_model_rejects_list_and_agent(self):
+        with pytest.raises(TypeError, match="claude-cli"):
+            describe_image([self.PNG], model="gpt-4o", api_key="k")
+        with pytest.raises(TypeError, match="agent="):
+            describe_image(self.PNG, model="gpt-4o", api_key="k", agent=object())
