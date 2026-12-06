@@ -1636,7 +1636,9 @@ details and provides a clean, consistent API across all models.
     / AIX config store for the model’s provider (see aix.credentials).
   * **on_call** – Optional `fn(CallRecord)` called after the call with the resolved
     model, the caller and the outcome (opt-in call log, see [`aix.calllog`](aix.calllog.html.md#module-aix.calllog)).
-  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM
+  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
+    (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
+    to LiteLLM’s `reasoning_effort` for every other model.
 * **Returns:**
   Complete response as string
   If stream=True: Iterator yielding text chunks as they arrive
@@ -1856,7 +1858,9 @@ served the call, and the raw response.
     invalid choice, showing the model its error (`None` = config
     `chat.schema_max_repairs`; `0` disables repair).
   * **api_key** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Explicit API key; otherwise resolved as for [`chat()`](#aix.chat).
-  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM.
+  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
+    (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
+    to LiteLLM’s `reasoning_effort` for every other model.
 * **Return type:**
   [`Completion`](#aix.Completion)
 * **Returns:**

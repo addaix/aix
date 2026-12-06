@@ -1,4 +1,4 @@
-> built 2026-12-06 20:04 UTC from cba1300 (master) · aix 0.0.82. Details: build_info.json
+> built 2026-12-06 21:14 UTC from 9ca6e2f (master) · aix 0.0.83. Details: build_info.json
 
 # index.html.md
 
@@ -5228,7 +5228,9 @@ details and provides a clean, consistent API across all models.
     / AIX config store for the model’s provider (see aix.credentials).
   * **on_call** – Optional `fn(CallRecord)` called after the call with the resolved
     model, the caller and the outcome (opt-in call log, see [`aix.calllog`](_autosummary/aix.calllog.html.md#module-aix.calllog)).
-  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM
+  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
+    (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
+    to LiteLLM’s `reasoning_effort` for every other model.
 * **Returns:**
   Complete response as string
   If stream=True: Iterator yielding text chunks as they arrive
@@ -5448,7 +5450,9 @@ served the call, and the raw response.
     invalid choice, showing the model its error (`None` = config
     `chat.schema_max_repairs`; `0` disables repair).
   * **api_key** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Explicit API key; otherwise resolved as for [`chat()`](_autosummary/aix.html.md#aix.chat).
-  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM.
+  * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
+    (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
+    to LiteLLM’s `reasoning_effort` for every other model.
 * **Return type:**
   [`Completion`](_autosummary/aix.html.md#aix.Completion)
 * **Returns:**
@@ -8908,18 +8912,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-06 20:04 UTC** from commit <a href="https://github.com/addaix/aix/commit/cba1300ae4c6d671416d7e6145e221fbd2bf213b"><code>cba1300</code></a> on branch <code>master</code>, for **aix 0.0.82** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 21:14 UTC** from commit <a href="https://github.com/addaix/aix/commit/9ca6e2f39d0f2398762a347a843a8658070fdf0e"><code>9ca6e2f</code></a> on branch <code>master</code>, for **aix 0.0.83** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.83) is behind the latest release on PyPI (0.0.84): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/cba1300ae4c6d671416d7e6145e221fbd2bf213b"><code>cba1300ae4c6d671416d7e6145e221fbd2bf213b</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/9ca6e2f39d0f2398762a347a843a8658070fdf0e"><code>9ca6e2f39d0f2398762a347a843a8658070fdf0e</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8930,9 +8934,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47695058969">47695058969</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47702297085">47702297085</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>cba1300ae4c6d671416d7e6145e221fbd2bf213b</code> (in the history of the built commit) |
+| Event commit | <code>9ca6e2f39d0f2398762a347a843a8658070fdf0e</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8957,13 +8961,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.83/">0.0.83</a>, newer than the documented version (0.0.82).
+Latest release: <a href="https://pypi.org/project/aix/0.0.84/">0.0.84</a>, newer than the documented version (0.0.83).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout cba1300ae4c6d671416d7e6145e221fbd2bf213b
+git checkout 9ca6e2f39d0f2398762a347a843a8658070fdf0e
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

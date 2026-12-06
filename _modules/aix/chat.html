@@ -809,6 +809,38 @@
     <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">kwargs</span><span class="p">,</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">_RESPONSES_ROUTE</span> <span class="o">+</span> <span class="n">name</span><span class="p">}</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_provider_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The extra keywords for LiteLLM, with the portable ``effort`` renamed.</span>
+
+<span class="sd">    ``effort`` is the one name that sets a model's reasoning budget on every route</span>
+<span class="sd">    (``claude-cli/`` models send it as ``--effort``); LiteLLM calls the same thing</span>
+<span class="sd">    ``reasoning_effort``, so here it becomes that. The value is passed as given: which</span>
+<span class="sd">    levels a provider accepts (``minimal``, ``low``, ``medium``, ``high``, ...) is its</span>
+<span class="sd">    to say, and it refuses the rest. ``reasoning_effort`` keeps working; giving both</span>
+<span class="sd">    raises ``ValueError``.</span>
+
+<span class="sd">    &gt;&gt;&gt; _provider_kwargs({"effort": "low", "top_p": 0.5})</span>
+<span class="sd">    {'top_p': 0.5, 'reasoning_effort': 'low'}</span>
+<span class="sd">    &gt;&gt;&gt; _provider_kwargs({"top_p": 0.5})</span>
+<span class="sd">    {'top_p': 0.5}</span>
+<span class="sd">    &gt;&gt;&gt; _provider_kwargs({"effort": "low", "reasoning_effort": "high"})</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">        ...</span>
+<span class="sd">    ValueError: Pass the effort once: `effort=` or `reasoning_effort=`, not both.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">"effort"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">kwargs</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">effort</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"reasoning_effort"</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass the effort once: `effort=` or `reasoning_effort=`, not both."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">effort</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">effort</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">effort</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"effort must be a non-empty string (or None), not </span><span class="si">{</span><span class="n">effort</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">rest</span><span class="p">[</span><span class="s2">"reasoning_effort"</span><span class="p">]</span> <span class="o">=</span> <span class="n">effort</span>
+    <span class="k">return</span> <span class="n">rest</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_require_completion</span><span class="p">():</span>
 <span class="w">    </span><span class="sd">"""Resolve litellm's ``completion`` or raise an install hint.</span>
 
@@ -923,7 +955,9 @@
 <span class="sd">            / AIX config store for the model's provider (see aix.credentials).</span>
 <span class="sd">        on_call: Optional ``fn(CallRecord)`` called after the call with the resolved</span>
 <span class="sd">            model, the caller and the outcome (opt-in call log, see :mod:`aix.calllog`).</span>
-<span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM</span>
+<span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``</span>
+<span class="sd">            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed</span>
+<span class="sd">            to LiteLLM's ``reasoning_effort`` for every other model.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        If stream=False: Complete response as string</span>
@@ -975,7 +1009,7 @@
     <span class="n">litellm_kwargs</span><span class="p">[</span><span class="s2">"stream"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stream</span>
 
     <span class="c1"># Add any additional provider-specific kwargs</span>
-    <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_provider_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">))</span>
 
     <span class="c1"># Call LiteLLM</span>
     <span class="n">response</span> <span class="o">=</span> <span class="n">completion</span><span class="p">(</span><span class="o">**</span><span class="n">litellm_kwargs</span><span class="p">)</span>
@@ -1080,7 +1114,9 @@
 <span class="sd">            invalid choice, showing the model its error (``None`` = config</span>
 <span class="sd">            ``chat.schema_max_repairs``; ``0`` disables repair).</span>
 <span class="sd">        api_key: Explicit API key; otherwise resolved as for :func:`chat`.</span>
-<span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM.</span>
+<span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``</span>
+<span class="sd">            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed</span>
+<span class="sd">            to LiteLLM's ``reasoning_effort`` for every other model.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        A :class:`Completion`.</span>
@@ -1140,7 +1176,7 @@
     <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">optional</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
 
     <span class="k">if</span> <span class="n">response_schema</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_provider_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">Completion</span><span class="o">.</span><span class="n">from_response</span><span class="p">(</span><span class="n">completion</span><span class="p">(</span><span class="o">**</span><span class="n">litellm_kwargs</span><span class="p">))</span>
 
     <span class="k">if</span> <span class="n">max_repairs</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
@@ -1154,7 +1190,7 @@
         <span class="n">litellm_kwargs</span><span class="p">[</span><span class="s2">"messages"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_with_instruction</span><span class="p">(</span>
             <span class="n">litellm_kwargs</span><span class="p">[</span><span class="s2">"messages"</span><span class="p">],</span> <span class="n">spec</span><span class="o">.</span><span class="n">instruction</span><span class="p">()</span>
         <span class="p">)</span>
-    <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">litellm_kwargs</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_provider_kwargs</span><span class="p">(</span><span class="n">kwargs</span><span class="p">))</span>
     <span class="k">return</span> <span class="n">_validated</span><span class="p">(</span>
         <span class="n">completion</span><span class="p">,</span>
         <span class="n">Completion</span><span class="o">.</span><span class="n">from_response</span><span class="p">(</span><span class="n">completion</span><span class="p">(</span><span class="o">**</span><span class="n">litellm_kwargs</span><span class="p">)),</span>
@@ -1424,7 +1460,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=45a26a0f"></script>
+</div><script src="../../_static/documentation_options.js?v=ece21e69"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

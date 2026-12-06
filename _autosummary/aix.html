@@ -2477,7 +2477,9 @@ complete response as string.</p></li>
 / AIX config store for the model’s provider (see aix.credentials).</p></li>
 <li><p><strong>on_call</strong> – Optional <code class="docutils literal notranslate"><span class="pre">fn(CallRecord)</span></code> called after the call with the resolved
 model, the caller and the outcome (opt-in call log, see <a class="reference internal" href="aix.calllog.html#module-aix.calllog" title="aix.calllog"><code class="xref py py-mod docutils literal notranslate"><span class="pre">aix.calllog</span></code></a>).</p></li>
-<li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM</p></li>
+<li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM. <code class="docutils literal notranslate"><span class="pre">effort</span></code>
+(the reasoning budget: <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> models send <code class="docutils literal notranslate"><span class="pre">--effort</span></code>) is renamed
+to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2714,7 +2716,9 @@ choice is validated client-side into <code class="docutils literal notranslate">
 invalid choice, showing the model its error (<code class="docutils literal notranslate"><span class="pre">None</span></code> = config
 <code class="docutils literal notranslate"><span class="pre">chat.schema_max_repairs</span></code>; <code class="docutils literal notranslate"><span class="pre">0</span></code> disables repair).</p></li>
 <li><p><strong>api_key</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Explicit API key; otherwise resolved as for <a class="reference internal" href="#aix.chat" title="aix.chat"><code class="xref py py-func docutils literal notranslate"><span class="pre">chat()</span></code></a>.</p></li>
-<li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM.</p></li>
+<li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM. <code class="docutils literal notranslate"><span class="pre">effort</span></code>
+(the reasoning budget: <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> models send <code class="docutils literal notranslate"><span class="pre">--effort</span></code>) is renamed
+to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -4560,7 +4564,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=45a26a0f"></script>
+</div><script src="../_static/documentation_options.js?v=ece21e69"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
