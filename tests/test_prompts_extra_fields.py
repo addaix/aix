@@ -71,3 +71,37 @@ def test_default_mode_can_be_set_once_for_the_process(monkeypatch):
     f = prompt_func("Do {task}")
     with pytest.raises(TypeError):
         f(task="x", other=1)
+
+
+# ------------------------------------------- ignore mode warns about literal placeholders (#106)
+
+
+def test_ignore_warns_once_for_a_keyword_written_in_a_fence():
+    f = prompt_func("Do {task}.\n```json\n{output_schema}\n```")
+    with pytest.warns(prompts.ExtraFieldsWarning, match=r"output_schema.*fence") as record:
+        assert f(task="x", output_schema="{...}").startswith("Do x.")
+    assert record[0].filename == __file__
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # the second call says nothing
+        f(task="y", output_schema="{...}")
+
+
+def test_ignore_warns_for_a_double_brace_keyword():
+    f = prompt_func("{{lit}} {a}")
+    with pytest.warns(prompts.ExtraFieldsWarning, match=r"lit.*\{\{like this\}\}"):
+        f(a=1, lit=2)
+
+
+def test_ignore_is_silent_for_a_plain_extra_keyword():
+    f = prompt_func("Do {task}.\n```json\n{output_schema}\n```")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        f(task="x", shared_kwarg=1)
+        f(task="x")  # and for a call that does not pass the literal name
+
+
+def test_a_name_that_is_also_a_field_is_not_a_literal_extra():
+    f = prompt_func("{a}\n```\n{a}\n```")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        f(a=1)

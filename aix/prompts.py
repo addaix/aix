@@ -327,6 +327,23 @@ class ExtraFieldsWarning(UserWarning):
     """A generated prompt function was called with a keyword that is not a template field (``extra_fields="warn"``)."""
 
 
+def _literal_placeholders(template: str) -> tuple[set, set]:
+    """The names written as placeholders where braces are literal: ``(fenced, escaped)``.
+
+    ``fenced`` are inside a ``` fence, ``escaped`` are written ``{{like this}}``.
+
+    >>> _literal_placeholders("Do {a}\\n```\\n{out}\\n```\\n{{lit}}")
+    ({'out'}, {'lit'})
+    """
+    fenced = {
+        name
+        for region in DFLT_IGNORE_PATTERN.findall(template)
+        for name in re.findall(r"\{(\w+)", region)
+    }
+    escaped = set(re.findall(r"\{\{(\w+)", DFLT_IGNORE_PATTERN.sub("", template)))
+    return fenced, escaped
+
+
 def _extra_field_hints(extra, template: str, param_names) -> str:
     """For each unexpected keyword, why it is probably not a field: written in a fence, written ``{{like this}}``, or a typo of a field.
 
@@ -339,12 +356,7 @@ def _extra_field_hints(extra, template: str, param_names) -> str:
     """
     import difflib
 
-    fenced = {
-        name
-        for region in DFLT_IGNORE_PATTERN.findall(template)
-        for name in re.findall(r"\{(\w+)", region)
-    }
-    escaped = set(re.findall(r"\{\{(\w+)", DFLT_IGNORE_PATTERN.sub("", template)))
+    fenced, escaped = _literal_placeholders(template)
     hints = []
     for key in extra:
         if key in fenced:
@@ -438,7 +450,8 @@ def prompt_func(
             ``AIX_PROMPT_EXTRA_FIELDS`` environment variable, else ``"ignore"``: set it
             once for a process, a CI run or a test suite. A placeholder written where
             braces are literal (inside a ``` fence) is not a field, so a value passed
-            for it is dropped without a word under ``"ignore"``; ``"raise"`` catches that
+            for it is dropped under ``"ignore"`` (with one :class:`ExtraFieldsWarning` per
+            keyword; a plain extra keyword stays silent); ``"raise"`` catches that
             and says which keyword is written there, or which field it may be a typo of.
         **chat_kwargs: Additional parameters passed to chat()
 
@@ -500,8 +513,26 @@ def prompt_func(
         param_names
     )  # once: a list is searched once per keyword per call
 
+    # Under "ignore" one case still speaks: a keyword that names a placeholder written
+    # where braces are literal (in a fence, or as ``{{key}}``) is a mistake, not a shared
+    # kwargs dict, and it hid addaix/aw#16. Said once per keyword, per function.
+    literal_names = frozenset().union(*_literal_placeholders(template)) - field_set
+    warned: set = set()
+
     # Build the actual function
     def generated_function(**kwargs):
+        if extra_fields == "ignore" and literal_names:
+            hit = [k for k in kwargs if k in literal_names and k not in warned]
+            if hit:
+                warned.update(hit)
+                warnings.warn(
+                    f"Ignored keyword(s) {hit}: not fields of the template, but written "
+                    "where braces are literal text"
+                    + _extra_field_hints(hit, template, param_names)
+                    + " Pass extra_fields='raise' to make this an error.",
+                    ExtraFieldsWarning,
+                    stacklevel=2,
+                )
         extra = (
             [key for key in kwargs if key not in field_set]
             if extra_fields != "ignore"
