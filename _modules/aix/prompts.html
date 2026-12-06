@@ -601,6 +601,23 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_literal_placeholders</span><span class="p">(</span><span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">set</span><span class="p">,</span> <span class="nb">set</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The names written as placeholders where braces are literal: ``(fenced, escaped)``.</span>
+
+<span class="sd">    ``fenced`` are inside a ``` fence, ``escaped`` are written ``{{like this}}``.</span>
+
+<span class="sd">    &gt;&gt;&gt; _literal_placeholders("Do {a}\\n```\\n{out}\\n```\\n{{lit}}")</span>
+<span class="sd">    ({'out'}, {'lit'})</span>
+<span class="sd">    """</span>
+    <span class="n">fenced</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span>
+        <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{(\w+)(?::[^</span><span class="si">{}</span><span class="s2">]*)?\}"</span><span class="p">,</span> <span class="n">region</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">escaped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{\{(\w+)"</span><span class="p">,</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">template</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">fenced</span><span class="p">,</span> <span class="n">escaped</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_extra_field_hints</span><span class="p">(</span><span class="n">extra</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">param_names</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""For each unexpected keyword, why it is probably not a field: written in a fence, written ``{{like this}}``, or a typo of a field.</span>
 
@@ -613,12 +630,7 @@
 <span class="sd">    """</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">difflib</span>
 
-    <span class="n">fenced</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">name</span>
-        <span class="k">for</span> <span class="n">region</span> <span class="ow">in</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{(\w+)"</span><span class="p">,</span> <span class="n">region</span><span class="p">)</span>
-    <span class="p">}</span>
-    <span class="n">escaped</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{\{(\w+)"</span><span class="p">,</span> <span class="n">DFLT_IGNORE_PATTERN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">template</span><span class="p">)))</span>
+    <span class="n">fenced</span><span class="p">,</span> <span class="n">escaped</span> <span class="o">=</span> <span class="n">_literal_placeholders</span><span class="p">(</span><span class="n">template</span><span class="p">)</span>
     <span class="n">hints</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">extra</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">fenced</span><span class="p">:</span>
@@ -673,7 +685,8 @@
 <span class="sd">    &gt;&gt;&gt; str(signature(prompt_func("{a} {b:x}")))</span>
 <span class="sd">    "(*, a: str, b: str = 'x')"</span>
 
-<span class="sd">    A keyword that is not a field is dropped without a word by default; ``extra_fields``</span>
+<span class="sd">    A keyword that is not a field is dropped without a word by default (but one written</span>
+<span class="sd">    in a fence or as ``{{key}}`` warns, once per function); ``extra_fields``</span>
 <span class="sd">    makes it an error (or a warning), naming the likely cause:</span>
 
 <span class="sd">    &gt;&gt;&gt; strict = prompt_func("Do {task}", extra_fields="raise")</span>
@@ -714,7 +727,8 @@
 <span class="sd">            ``AIX_PROMPT_EXTRA_FIELDS`` environment variable, else ``"ignore"``: set it</span>
 <span class="sd">            once for a process, a CI run or a test suite. A placeholder written where</span>
 <span class="sd">            braces are literal (inside a ``` fence) is not a field, so a value passed</span>
-<span class="sd">            for it is dropped without a word under ``"ignore"``; ``"raise"`` catches that</span>
+<span class="sd">            for it is dropped under ``"ignore"`` (with one :class:`ExtraFieldsWarning` per</span>
+<span class="sd">            keyword; a plain extra keyword stays silent); ``"raise"`` catches that</span>
 <span class="sd">            and says which keyword is written there, or which field it may be a typo of.</span>
 <span class="sd">        **chat_kwargs: Additional parameters passed to chat()</span>
 
@@ -776,8 +790,26 @@
         <span class="n">param_names</span>
     <span class="p">)</span>  <span class="c1"># once: a list is searched once per keyword per call</span>
 
+    <span class="c1"># Under "ignore" one case still speaks: a keyword that names a placeholder written</span>
+    <span class="c1"># where braces are literal (in a fence, or as ``{{key}}``) is a mistake, not a shared</span>
+    <span class="c1"># kwargs dict, and it hid addaix/aw#16. Said once per keyword, per function.</span>
+    <span class="n">literal_names</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="n">_literal_placeholders</span><span class="p">(</span><span class="n">template</span><span class="p">))</span> <span class="o">-</span> <span class="n">field_set</span>
+    <span class="n">warned</span><span class="p">:</span> <span class="nb">set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+
     <span class="c1"># Build the actual function</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">generated_function</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">extra_fields</span> <span class="o">==</span> <span class="s2">"ignore"</span> <span class="ow">and</span> <span class="n">literal_names</span><span class="p">:</span>
+            <span class="n">hit</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">literal_names</span> <span class="ow">and</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">warned</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">hit</span><span class="p">:</span>
+                <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Ignored keyword(s) </span><span class="si">{</span><span class="n">hit</span><span class="si">}</span><span class="s2">: not fields of the template, but written "</span>
+                    <span class="s2">"where braces are literal text"</span>
+                    <span class="o">+</span> <span class="n">_extra_field_hints</span><span class="p">(</span><span class="n">hit</span><span class="p">,</span> <span class="n">template</span><span class="p">,</span> <span class="n">param_names</span><span class="p">)</span>
+                    <span class="o">+</span> <span class="s2">" Pass extra_fields='raise' to make this an error."</span><span class="p">,</span>
+                    <span class="n">ExtraFieldsWarning</span><span class="p">,</span>
+                    <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">warned</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">hit</span><span class="p">)</span>  <span class="c1"># after the warning: a "error" filter raises every time</span>
         <span class="n">extra</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">kwargs</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">field_set</span><span class="p">]</span>
             <span class="k">if</span> <span class="n">extra_fields</span> <span class="o">!=</span> <span class="s2">"ignore"</span>
@@ -1642,7 +1674,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=cc538482"></script>
+</div><script src="../../_static/documentation_options.js?v=6513f0e4"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

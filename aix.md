@@ -1,4 +1,4 @@
-> built 2026-12-06 09:59 UTC from ca5cd1f (master) · aix 0.0.80. Details: build_info.json
+> built 2026-12-06 10:04 UTC from 483f29c (master) · aix 0.0.81. Details: build_info.json
 
 # index.html.md
 
@@ -6159,7 +6159,8 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
-A keyword that is not a field is dropped without a word by default; `extra_fields`
+A keyword that is not a field is dropped without a word by default (but one written
+in a fence or as `{{key}}` warns, once per function); `extra_fields`
 makes it an error (or a warning), naming the likely cause:
 
 ```pycon
@@ -6202,7 +6203,8 @@ TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['
     `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
     once for a process, a CI run or a test suite. A placeholder written where
     braces are literal (inside a `` fence) is not a field, so a value passed
-    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    for it is dropped under ``"ignore"` (with one [`ExtraFieldsWarning`](_autosummary/aix.html.md#aix.ExtraFieldsWarning) per
+    keyword; a plain extra keyword stays silent); `"raise"` catches that
     and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
@@ -7403,7 +7405,8 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
-A keyword that is not a field is dropped without a word by default; `extra_fields`
+A keyword that is not a field is dropped without a word by default (but one written
+in a fence or as `{{key}}` warns, once per function); `extra_fields`
 makes it an error (or a warning), naming the likely cause:
 
 ```pycon
@@ -7446,7 +7449,8 @@ TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['
     `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
     once for a process, a CI run or a test suite. A placeholder written where
     braces are literal (inside a `` fence) is not a field, so a value passed
-    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    for it is dropped under ``"ignore"` (with one [`ExtraFieldsWarning`](_autosummary/aix.prompts.html.md#aix.prompts.ExtraFieldsWarning) per
+    keyword; a plain extra keyword stays silent); `"raise"` catches that
     and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
@@ -8872,18 +8876,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-06 09:59 UTC** from commit <a href="https://github.com/addaix/aix/commit/ca5cd1fdba68f2edb35274806265cdde194477af"><code>ca5cd1f</code></a> on branch <code>master</code>, for **aix 0.0.80** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 10:04 UTC** from commit <a href="https://github.com/addaix/aix/commit/483f29cb73aa892356a5c809b4dd875962ba7ee4"><code>483f29c</code></a> on branch <code>master</code>, for **aix 0.0.81** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.80) is behind the latest release on PyPI (0.0.81): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.81) is behind the latest release on PyPI (0.0.82): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/ca5cd1fdba68f2edb35274806265cdde194477af"><code>ca5cd1fdba68f2edb35274806265cdde194477af</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/483f29cb73aa892356a5c809b4dd875962ba7ee4"><code>483f29cb73aa892356a5c809b4dd875962ba7ee4</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8894,9 +8898,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47635767485">47635767485</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47636277236">47636277236</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>ca5cd1fdba68f2edb35274806265cdde194477af</code> (in the history of the built commit) |
+| Event commit | <code>483f29cb73aa892356a5c809b4dd875962ba7ee4</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8921,13 +8925,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.81/">0.0.81</a>, newer than the documented version (0.0.80).
+Latest release: <a href="https://pypi.org/project/aix/0.0.82/">0.0.82</a>, newer than the documented version (0.0.81).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout ca5cd1fdba68f2edb35274806265cdde194477af
+git checkout 483f29cb73aa892356a5c809b4dd875962ba7ee4
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

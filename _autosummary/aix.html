@@ -3523,7 +3523,8 @@ exactly as before.</p>
 <span class="go">"(*, a: str, b: str = 'x')"</span>
 </pre></div>
 </div>
-<p>A keyword that is not a field is dropped without a word by default; <code class="docutils literal notranslate"><span class="pre">extra_fields</span></code>
+<p>A keyword that is not a field is dropped without a word by default (but one written
+in a fence or as <code class="docutils literal notranslate"><span class="pre">{{key}}</span></code> warns, once per function); <code class="docutils literal notranslate"><span class="pre">extra_fields</span></code>
 makes it an error (or a warning), naming the likely cause:</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">strict</span> <span class="o">=</span> <span class="n">prompt_func</span><span class="p">(</span><span class="s2">"Do </span><span class="si">{task}</span><span class="s2">"</span><span class="p">,</span> <span class="n">extra_fields</span><span class="o">=</span><span class="s2">"raise"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">strict</span><span class="p">(</span><span class="n">tsk</span><span class="o">=</span><span class="s2">"x"</span><span class="p">)</span>
@@ -3566,7 +3567,8 @@ function with the advertised signature would). <code class="docutils literal not
 <code class="docutils literal notranslate"><span class="pre">AIX_PROMPT_EXTRA_FIELDS</span></code> environment variable, else <code class="docutils literal notranslate"><span class="pre">&quot;ignore&quot;</span></code>: set it
 once for a process, a CI run or a test suite. A placeholder written where
 braces are literal (inside a <code class="docutils literal notranslate"><span class="pre">`</span> <span class="pre">fence)</span> <span class="pre">is</span> <span class="pre">not</span> <span class="pre">a</span> <span class="pre">field,</span> <span class="pre">so</span> <span class="pre">a</span> <span class="pre">value</span> <span class="pre">passed</span>
-<span class="pre">for</span> <span class="pre">it</span> <span class="pre">is</span> <span class="pre">dropped</span> <span class="pre">without</span> <span class="pre">a</span> <span class="pre">word</span> <span class="pre">under</span> <span class="pre">``&quot;ignore&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> catches that
+<span class="pre">for</span> <span class="pre">it</span> <span class="pre">is</span> <span class="pre">dropped</span> <span class="pre">under</span> <span class="pre">``&quot;ignore&quot;</span></code> (with one <a class="reference internal" href="#aix.ExtraFieldsWarning" title="aix.ExtraFieldsWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExtraFieldsWarning</span></code></a> per
+keyword; a plain extra keyword stays silent); <code class="docutils literal notranslate"><span class="pre">&quot;raise&quot;</span></code> catches that
 and says which keyword is written there, or which field it may be a typo of.</p></li>
 <li><p><strong>**chat_kwargs</strong> – Additional parameters passed to chat()</p></li>
 </ul>
@@ -4542,7 +4544,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=cc538482"></script>
+</div><script src="../_static/documentation_options.js?v=6513f0e4"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -292,7 +292,8 @@ The signature lists every template field, keyword-only, with its default:
 "(*, a: str, b: str = 'x')"
 ```
 
-A keyword that is not a field is dropped without a word by default; `extra_fields`
+A keyword that is not a field is dropped without a word by default (but one written
+in a fence or as `{{key}}` warns, once per function); `extra_fields`
 makes it an error (or a warning), naming the likely cause:
 
 ```pycon
@@ -335,7 +336,8 @@ TypeError: Unexpected keyword(s) ['tsk']: not fields of the template (fields: ['
     `AIX_PROMPT_EXTRA_FIELDS` environment variable, else `"ignore"`: set it
     once for a process, a CI run or a test suite. A placeholder written where
     braces are literal (inside a `` fence) is not a field, so a value passed
-    for it is dropped without a word under ``"ignore"`; `"raise"` catches that
+    for it is dropped under ``"ignore"` (with one [`ExtraFieldsWarning`](#aix.prompts.ExtraFieldsWarning) per
+    keyword; a plain extra keyword stays silent); `"raise"` catches that
     and says which keyword is written there, or which field it may be a typo of.
   * **\*\*chat_kwargs** – Additional parameters passed to chat()
 * **Return type:**
