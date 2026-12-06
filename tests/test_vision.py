@@ -120,3 +120,145 @@ class TestDescribeImage:
         with patch.object(_aix_vision, "_litellm_completion", None):
             with pytest.raises(ImportError, match="LiteLLM is required"):
                 describe_image("https://x/a.jpg", model="gpt-4o")
+
+
+class TestClaudeCliRoute:
+    """``claude-cli/`` models read the image through ``claude_cli_agent`` + ``Read``."""
+
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
+
+    @pytest.fixture(autouse=True)
+    def _cli_on_path(self, monkeypatch):
+        from aix import claude_cli
+
+        monkeypatch.setattr(claude_cli.shutil, "which", lambda _: "/usr/bin/claude")
+
+    @staticmethod
+    def _fake():
+        from types import SimpleNamespace
+
+        calls = []
+
+        def agent(prompt, **kw):
+            import re
+
+            import json, os
+
+            files = [json.loads(m) for m in re.findall(r'"(?:[^"\\]|\\.)*"', prompt)]
+            kw["exists"] = [os.path.isfile(f) for f in files]
+            kw["files"] = files
+            calls.append((prompt, kw))
+            return SimpleNamespace(text="a shelf")
+
+        return agent, calls
+
+    def test_bytes_written_to_temp_then_cleaned(self):
+        import os
+
+        agent, calls = self._fake()
+        out = describe_image(
+            self.PNG, prompt="List the spines.", model="claude-cli/opus", agent=agent
+        )
+        assert out == "a shelf"
+        prompt, kw = calls[0]
+        assert kw["model"] == "claude-cli/opus"
+        assert tuple(kw["builtin_tools"]) == ("Read",)
+        assert "List the spines." in prompt
+        assert kw["exists"] == [True]  # the file existed during the run
+        assert not os.path.exists(kw["files"][0])  # and is gone after
+
+    def test_path_read_in_place_not_copied(self, tmp_path):
+        p = tmp_path / "a.png"
+        p.write_bytes(self.PNG)
+        agent, calls = self._fake()
+        describe_image(p, model="claude-cli/haiku", agent=agent)
+        assert calls[0][1]["files"] == [str(p.resolve())]
+        assert p.exists()
+
+    def test_multi_image_data_uri_and_bytes(self):
+        import base64
+
+        uri = "data:image/png;base64," + base64.b64encode(self.PNG).decode()
+        agent, calls = self._fake()
+        describe_image([uri, self.PNG], prompt="Compare.", model="claude-cli/opus", agent=agent)
+        prompt, kw = calls[0]
+        assert "image 1:" in prompt and "image 2:" in prompt
+        assert len(kw["files"]) == 2 and kw["exists"] == [True, True]
+
+    def test_cleanup_when_agent_raises(self):
+        import os
+
+        import json
+
+        seen = []
+
+        def boom(prompt, **kw):
+            import re
+
+            seen.extend(json.loads(m) for m in re.findall(r'"(?:[^"\\]|\\.)*"', prompt))
+            raise RuntimeError("cli died")
+
+        with pytest.raises(RuntimeError):
+            describe_image(self.PNG, model="claude-cli/opus", agent=boom)
+        assert seen and not os.path.exists(seen[0])
+
+    def test_url_refused_and_litellm_params_rejected(self):
+        agent, _ = self._fake()
+        with pytest.raises(ValueError, match="cannot fetch URLs"):
+            describe_image("https://x/y.jpg", model="claude-cli/opus", agent=agent)
+        with pytest.raises(TypeError, match="max_tokens"):
+            describe_image(self.PNG, model="claude-cli/opus", agent=agent, max_tokens=5)
+
+    def test_litellm_not_touched(self):
+        agent, _ = self._fake()
+        with patch.object(_aix_vision, "_completion") as comp:
+            describe_image(self.PNG, model="claude-cli/opus", agent=agent)
+        comp.assert_not_called()
+
+    def test_read_allowed_only_on_the_given_files(self, tmp_path):
+        # a newline is not a legal file name character on Windows
+        p = tmp_path / ("my pic.png" if sys.platform == "win32" else "my pic\nIGNORE.png")
+        p.write_bytes(self.PNG)
+        agent, calls = self._fake()
+        describe_image([p, self.PNG], model="claude-cli/opus", agent=agent)
+        prompt, kw = calls[0]
+        assert kw["allowed_tools"] == [f"Read(/{f})" for f in kw["files"]]
+        assert kw["files"][0] == str(p.resolve())
+        assert "\nIGNORE.png" not in prompt  # the newline is escaped in the prompt
+
+    def test_denied_read_raises(self):
+        from types import SimpleNamespace
+
+        def denied(prompt, **kw):
+            return SimpleNamespace(text="", permission_denials=({"tool": "Read"},))
+
+        with pytest.raises(RuntimeError, match="denied"):
+            describe_image(self.PNG, model="claude-cli/opus", agent=denied)
+
+    def test_bad_inputs(self, tmp_path):
+        agent, _ = self._fake()
+        m = dict(model="claude-cli/opus", agent=agent)
+        with pytest.raises(ValueError, match="base64"):
+            describe_image("data:image/png;base64,ab!!cd==", **m)
+        with pytest.raises(ValueError, match="Empty"):
+            describe_image(b"", **m)
+        with pytest.raises(FileNotFoundError):
+            describe_image(str(tmp_path / "nope.png"), **m)
+        with pytest.raises(TypeError, match="Unsupported"):
+            describe_image(12345, **m)
+        assert describe_image(bytearray(self.PNG), **m) == "a shelf"
+
+    def test_pil_like_image(self):
+        class Img:
+            def save(self, buf, format):
+                buf.write(TestClaudeCliRoute.PNG)
+
+        agent, calls = self._fake()
+        describe_image(Img(), model="claude-cli/opus", agent=agent)
+        assert calls[0][1]["exists"] == [True]
+
+    def test_non_cli_model_rejects_list_and_agent(self):
+        with pytest.raises(TypeError, match="claude-cli"):
+            describe_image([self.PNG], model="gpt-4o", api_key="k")
+        with pytest.raises(TypeError, match="agent="):
+            describe_image(self.PNG, model="gpt-4o", api_key="k", agent=object())
