@@ -550,10 +550,14 @@ def _provider_kwargs(kwargs: dict) -> dict:
     rest = dict(kwargs)
     effort = rest.pop("effort")
     if "reasoning_effort" in rest:
-        raise ValueError("Pass the effort once: `effort=` or `reasoning_effort=`, not both.")
+        raise ValueError(
+            "Pass the effort once: `effort=` or `reasoning_effort=`, not both."
+        )
     if effort is not None:
         if not isinstance(effort, str) or not effort:
-            raise ValueError(f"effort must be a non-empty string (or None), not {effort!r}")
+            raise ValueError(
+                f"effort must be a non-empty string (or None), not {effort!r}"
+            )
         rest["reasoning_effort"] = effort
     return rest
 
