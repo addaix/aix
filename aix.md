@@ -1,4 +1,4 @@
-> built 2026-12-05 19:11 UTC from 57cc4cc (master) · aix 0.0.78. Details: build_info.json
+> built 2026-12-06 09:51 UTC from b1145da (master) · aix 0.0.79. Details: build_info.json
 
 # index.html.md
 
@@ -2835,6 +2835,7 @@ before the prompt is sent:
 
 | [`UNSUPPORTED_PARAMS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.UNSUPPORTED_PARAMS)   | refused, not dropped.                                                                                                          |
 |-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| [`EFFORT_LEVELS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.EFFORT_LEVELS)        | The values `claude --effort` accepts (the CLI's reasoning-budget levels).                                                      |
 | [`HANDSHAKE_PROMPT`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.HANDSHAKE_PROMPT)     | it carries nothing of the caller's, so the tool list can be read from the CLI's `system/init` event before the prompt is sent. |
 
 ### Functions
@@ -2888,6 +2889,10 @@ Bases: [`AgentStopped`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.Agent
 
 The run did not finish within `timeout` seconds; it was killed.
 
+### aix.claude_cli.EFFORT_LEVELS *= ('low', 'medium', 'high', 'xhigh', 'max')*
+
+The values `claude --effort` accepts (the CLI’s reasoning-budget levels).
+
 ### aix.claude_cli.HANDSHAKE_PROMPT *= 'Reply with the single word READY.'*
 
 it carries nothing of the caller’s, so the tool
@@ -2919,7 +2924,7 @@ Raise `RuntimeError` with an install hint when `claude` is not on PATH.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, popen=None)
+### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, effort=None, popen=None)
 
 Run `prompt` as an agent through `claude -p`, with only the tools you name.
 
@@ -2956,17 +2961,26 @@ try elsewhere. `claude` itself is found on this process’s `PATH`. The API cred
 variables are removed from it too, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is
 added, whatever you pass.
 
+`effort` (`low`, `medium`, `high`, `xhigh`, `max`) sets the reasoning
+budget through `--effort`; another value raises `ValueError` before any process
+starts.
+
 `popen` is the `subprocess.Popen` seam.
 
 * **Return type:**
   [`AgentRun`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.AgentRun)
 
-### aix.claude_cli.claude_cli_complete(messages, , model, timeout=600, cwd=None, extra_args=(), runner=None)
+### aix.claude_cli.claude_cli_complete(messages, , model, timeout=600, cwd=None, extra_args=(), effort=None, runner=None)
 
 Run `messages` through `claude -p` and return an [`aix.chat.Completion`](_autosummary/aix.html.md#aix.Completion).
 
 `model` is `"claude-cli/<name>"` (`haiku`, `sonnet`, `opus` or a full id).
-`runner` is the `subprocess.run` seam (default: looked up at call time). A CLI error
+`effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the model’s
+reasoning budget through `--effort`; any other value raises `ValueError` before
+the CLI starts. `runner` is the `subprocess.run` seam (default: looked up at
+call time).
+
+A CLI error
 (`is_error`, or a `terminal_reason` other than `completed`) raises `RuntimeError`.
 
 ### aix.claude_cli.claude_cli_cost(completion)
@@ -8856,18 +8870,16 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-05 19:11 UTC** from commit <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc</code></a> on branch <code>master</code>, for **aix 0.0.78** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 09:51 UTC** from commit <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da</code></a> on branch <code>master</code>, for **aix 0.0.79** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.78) is behind the latest release on PyPI (0.0.79): `pip install aix` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da1d978480494d6f8926c93445cebcf648d</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8878,9 +8890,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47557890718">47557890718</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47635133962">47635133962</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code> (in the history of the built commit) |
+| Event commit | <code>b1145da1d978480494d6f8926c93445cebcf648d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8905,13 +8917,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, newer than the documented version (0.0.78).
+Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 57cc4cc84f6437a02dce7db97a501e1e7c2b245e
+git checkout b1145da1d978480494d6f8926c93445cebcf648d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

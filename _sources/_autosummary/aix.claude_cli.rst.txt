@@ -9,6 +9,7 @@ aix.claude\_cli
    .. autosummary::
    
       UNSUPPORTED_PARAMS
+      EFFORT_LEVELS
       HANDSHAKE_PROMPT
    
    .. rubric:: Functions

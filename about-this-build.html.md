@@ -2,18 +2,16 @@
 
 # About this build
 
-This documentation was built on **2026-12-05 19:11 UTC** from commit <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc</code></a> on branch <code>master</code>, for **aix 0.0.78** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 09:51 UTC** from commit <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da</code></a> on branch <code>master</code>, for **aix 0.0.79** (from <code>pyproject.toml</code>).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.78) is behind the latest release on PyPI (0.0.79): `pip install aix` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/57cc4cc84f6437a02dce7db97a501e1e7c2b245e"><code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da1d978480494d6f8926c93445cebcf648d</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -24,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47557890718">47557890718</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47635133962">47635133962</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>57cc4cc84f6437a02dce7db97a501e1e7c2b245e</code> (in the history of the built commit) |
+| Event commit | <code>b1145da1d978480494d6f8926c93445cebcf648d</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -51,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, newer than the documented version (0.0.78).
+Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 57cc4cc84f6437a02dce7db97a501e1e7c2b245e
+git checkout b1145da1d978480494d6f8926c93445cebcf648d
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

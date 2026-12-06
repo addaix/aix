@@ -709,8 +709,9 @@
     <span class="n">model</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">chat</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">effort</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># the one extra keyword the CLI honours</span>
     <span class="n">refuse_unsupported</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">claude_cli_complete</span><span class="p">(</span><span class="n">_normalize_prompt</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">claude_cli_complete</span><span class="p">(</span><span class="n">_normalize_prompt</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">)</span>
 
 
 <span class="n">_OUTPUT_CAP_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="s2">"max_completion_tokens"</span><span class="p">)</span>
@@ -1423,7 +1424,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6e1d97b7"></script>
+</div><script src="../../_static/documentation_options.js?v=c75de3d1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

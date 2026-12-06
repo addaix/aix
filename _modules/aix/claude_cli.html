@@ -334,6 +334,31 @@
 <span class="p">)</span>
 
 
+<span class="c1">#: The values ``claude --effort`` accepts (the CLI's reasoning-budget levels).</span>
+<span class="n">EFFORT_LEVELS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"low"</span><span class="p">,</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="s2">"high"</span><span class="p">,</span> <span class="s2">"xhigh"</span><span class="p">,</span> <span class="s2">"max"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_effort_args</span><span class="p">(</span><span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``["--effort", level]`` for a valid ``effort``, ``[]`` for ``None``.</span>
+
+<span class="sd">    Raises ``ValueError`` (before any subprocess starts) for any other value.</span>
+
+<span class="sd">    &gt;&gt;&gt; _effort_args(None), _effort_args("high")</span>
+<span class="sd">    ([], ['--effort', 'high'])</span>
+<span class="sd">    &gt;&gt;&gt; _effort_args("huge")</span>
+<span class="sd">    Traceback (most recent call last):</span>
+<span class="sd">      ...</span>
+<span class="sd">    ValueError: effort must be one of low, medium, high, xhigh, max (or None), not 'huge'</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">effort</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">effort</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">effort</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">EFFORT_LEVELS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"effort must be one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">EFFORT_LEVELS</span><span class="p">)</span><span class="si">}</span><span class="s2"> (or None), not </span><span class="si">{</span><span class="n">effort</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="s2">"--effort"</span><span class="p">,</span> <span class="n">EFFORT_LEVELS</span><span class="p">[</span><span class="n">EFFORT_LEVELS</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">effort</span><span class="p">)]]</span>  <span class="c1"># the plain str</span>
+
+
 <div class="viewcode-block" id="is_claude_cli_model">
 <a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.is_claude_cli_model">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
@@ -402,12 +427,18 @@
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">600</span><span class="p">,</span>
     <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">extra_args</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">runner</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Run ``messages`` through ``claude -p`` and return an :class:`aix.chat.Completion`.</span>
 
 <span class="sd">    ``model`` is ``"claude-cli/&lt;name&gt;"`` (``haiku``, ``sonnet``, ``opus`` or a full id).</span>
-<span class="sd">    ``runner`` is the ``subprocess.run`` seam (default: looked up at call time). A CLI error</span>
+<span class="sd">    ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's</span>
+<span class="sd">    reasoning budget through ``--effort``; any other value raises ``ValueError`` before</span>
+<span class="sd">    the CLI starts. ``runner`` is the ``subprocess.run`` seam (default: looked up at</span>
+<span class="sd">    call time).</span>
+
+<span class="sd">    A CLI error</span>
 <span class="sd">    (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">aix.chat</span><span class="w"> </span><span class="kn">import</span> <span class="n">Completion</span><span class="p">,</span> <span class="n">Usage</span>
@@ -417,12 +448,16 @@
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"Not a claude-cli/ model name: </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> (e.g. 'haiku', 'opus')"</span>
         <span class="p">)</span>
+    <span class="n">effort_args</span> <span class="o">=</span> <span class="n">_effort_args</span><span class="p">(</span><span class="n">effort</span><span class="p">)</span>
+    <span class="n">extra_args</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">extra_args</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">effort_args</span> <span class="ow">and</span> <span class="s2">"--effort"</span> <span class="ow">in</span> <span class="n">extra_args</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass the effort once: `effort=`, not also in `extra_args`."</span><span class="p">)</span>
     <span class="n">system</span><span class="p">,</span> <span class="n">stdin</span> <span class="o">=</span> <span class="n">_split_messages</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
     <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
         <span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span>
         <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"--strict-mcp-config"</span><span class="p">,</span>
         <span class="s2">"--disable-slash-commands"</span><span class="p">,</span> <span class="s2">"--setting-sources"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">,</span>
-        <span class="o">*</span><span class="n">extra_args</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">effort_args</span><span class="p">,</span> <span class="o">*</span><span class="n">extra_args</span><span class="p">,</span>
     <span class="p">]</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
@@ -584,6 +619,7 @@
     <span class="n">allowed_tools</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
     <span class="n">max_turns</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">max_budget_usd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span>
+    <span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
     <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
         <span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span>
@@ -602,6 +638,7 @@
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--mcp-config"</span><span class="p">,</span> <span class="n">mcp_config</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">max_budget_usd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--max-budget-usd"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">max_budget_usd</span><span class="p">)]</span>
+    <span class="n">argv</span> <span class="o">+=</span> <span class="n">_effort_args</span><span class="p">(</span><span class="n">effort</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">argv</span>
@@ -646,6 +683,7 @@
     <span class="n">max_budget_usd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">600</span><span class="p">,</span>
     <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">popen</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AgentRun</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.</span>
@@ -683,6 +721,10 @@
 <span class="sd">    variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is</span>
 <span class="sd">    added, whatever you pass.</span>
 
+<span class="sd">    ``effort`` (``low``, ``medium``, ``high``, ``xhigh``, ``max``) sets the reasoning</span>
+<span class="sd">    budget through ``--effort``; another value raises ``ValueError`` before any process</span>
+<span class="sd">    starts.</span>
+
 <span class="sd">    ``popen`` is the ``subprocess.Popen`` seam.</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
@@ -696,6 +738,7 @@
         <span class="p">)</span>
     <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_turns</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>  <span class="c1"># the CLI reads 0 as "no limit"</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"max_turns must be at least 1, not </span><span class="si">{</span><span class="n">max_turns</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">_effort_args</span><span class="p">(</span><span class="n">effort</span><span class="p">)</span>  <span class="c1"># fail before anything starts</span>
     <span class="n">builtin_tools</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">builtin_tools</span><span class="p">)</span>
     <span class="n">servers</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">mcp_servers</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="n">expected</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">expect_tools</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">set</span><span class="p">(</span><span class="n">expect_tools</span><span class="p">)</span>
@@ -745,9 +788,11 @@
         <span class="n">argv</span> <span class="o">=</span> <span class="n">_agent_argv</span><span class="p">(</span>
             <span class="n">name</span><span class="p">,</span> <span class="n">system</span><span class="o">=</span><span class="n">system</span><span class="p">,</span> <span class="n">mcp_config</span><span class="o">=</span><span class="n">config_path</span><span class="p">,</span> <span class="n">builtin_tools</span><span class="o">=</span><span class="n">builtin_tools</span><span class="p">,</span>
             <span class="n">allowed_tools</span><span class="o">=</span><span class="n">allowed_tools</span><span class="p">,</span> <span class="n">max_turns</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">max_turns</span><span class="p">),</span>
-            <span class="n">max_budget_usd</span><span class="o">=</span><span class="n">max_budget_usd</span><span class="p">,</span>
+            <span class="n">max_budget_usd</span><span class="o">=</span><span class="n">max_budget_usd</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
         <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-        <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># Popen finds argv[0] on the PATH of *env*, not of this process</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">):</span>  <span class="c1"># Popen finds argv[0] on the PATH of *env*, not of this process</span>
             <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span>
             <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">neutral</span><span class="p">,</span> <span class="s2">"stderr.txt"</span><span class="p">),</span> <span class="s2">"w+"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
@@ -898,7 +943,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=6e1d97b7"></script>
+</div><script src="../../_static/documentation_options.js?v=c75de3d1"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
