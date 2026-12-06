@@ -267,7 +267,7 @@ Filmmaking rubric, a locked reference *set*:
 True
 ```
 
-### aix.vision.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, \*\*kwargs)
+### aix.vision.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
 
 Describe (or answer a question about) `image` and return the text.
 
@@ -277,7 +277,7 @@ the instruction (default: a generic “describe this image”); pass a question
 for VQA or a rubric for a judgement. Everything past `image` is keyword.
 
 * **Parameters:**
-  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]) – The image (URL / path / bytes / PIL image / `data:` URI).
+  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]) – The image (URL / path / bytes / PIL image / `data:` URI).
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The text instruction accompanying the image.
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Vision-capable model id (e.g. `gpt-4o`, `claude-sonnet-4-6`,
     `gemini/gemini-1.5-pro`) or an alias. `None` → the configured
@@ -287,13 +287,28 @@ for VQA or a rubric for a judgement. Everything past `image` is keyword.
   * **max_tokens** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Cap on generated tokens (`None` → provider default).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Sampling temperature (`None` → provider default).
   * **detail** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Image detail hint (`"low"` | `"high"` | `"auto"`).
+  * **agent** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `claude-cli/` models only: the `claude_cli_agent` seam
+    (default [`aix.claude_cli.claude_cli_agent()`](aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent)).
   * **\*\*kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – Extra provider-specific params forwarded to LiteLLM.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Returns:**
   The model’s text response.
+
+`claude-cli/` models (e.g. `claude-cli/opus`) see the image through the
+Claude Code CLI with only its `Read` tool, so the call is billed to the
+subscription. `image` may then also be a list or tuple of images (the
+multi-image form; the prompt can refer to them in order, “image 1”, …).
+Paths are read in place; bytes, PIL images and `data:` URIs are written to a
+private temporary folder that is removed afterwards. `http(s)` URLs are
+refused there (the CLI cannot fetch them): download first. The LiteLLM-only
+parameters (`api_key`, `max_tokens`, `temperature`, `detail`, extra
+kwargs) are not used on this route and raise `TypeError` if given.
+
 * **Raises:**
   [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If LiteLLM is not installed.
+* **Return type:**
+  [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ```pycon
 >>> describe_image("cat.jpg", prompt="Caption it.")

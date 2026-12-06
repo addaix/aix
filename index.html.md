@@ -31,6 +31,8 @@ With a Claude subscription and the [Claude Code CLI](https://docs.claude.com/en/
 
 For a run that needs tools, `aix.claude_cli.claude_cli_agent(prompt, model="claude-cli/sonnet", mcp_servers={...})` starts the same CLI as an agent that has only the tools of the MCP servers you pass (no shell, no file access, no web, no connector of the signed-in account unless you list a built-in tool), with limits on turns, spend and time. With `expect_tools=[...]` the tool list the CLI reports is checked before your prompt is sent, which is what you want when the prompt holds text you do not trust. It returns the final text, the tool calls made, the number of turns, the token counts and the reported cost; a run stopped by a limit raises `AgentStopped`, which carries what the run had already done.
 
+`aix.vision.describe_image(image, prompt=..., model="claude-cli/opus")` works too: the CLI reads the image with only its `Read` tool, so vision is billed to the subscription. `image` may be a path, bytes, a PIL image, a `data:` URI or a list of them (several images in one question); non-file inputs go to a private temporary folder that is removed after the run, and `http(s)` URLs must be downloaded first.
+
 ## Quick Start
 
 <!-- wads-docs: skip needs a provider API key -->

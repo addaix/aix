@@ -1,4 +1,4 @@
-> built 2026-12-06 10:04 UTC from 483f29c (master) · aix 0.0.81. Details: build_info.json
+> built 2026-12-06 20:04 UTC from cba1300 (master) · aix 0.0.82. Details: build_info.json
 
 # index.html.md
 
@@ -34,6 +34,8 @@ pip install "aix[all]"        # all optional backends
 With a Claude subscription and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code/setup) installed, `chat("...", model="claude-cli/haiku")` (or `sonnet`, `opus`) runs the prompt through `claude -p` with no API key. The CLI has no sampling controls, so `temperature`, `max_tokens`, `stream` and the like raise `ValueError`; the cost it reports is `claude_cli_cost(complete(...))`.
 
 For a run that needs tools, `aix.claude_cli.claude_cli_agent(prompt, model="claude-cli/sonnet", mcp_servers={...})` starts the same CLI as an agent that has only the tools of the MCP servers you pass (no shell, no file access, no web, no connector of the signed-in account unless you list a built-in tool), with limits on turns, spend and time. With `expect_tools=[...]` the tool list the CLI reports is checked before your prompt is sent, which is what you want when the prompt holds text you do not trust. It returns the final text, the tool calls made, the number of turns, the token counts and the reported cost; a run stopped by a limit raises `AgentStopped`, which carries what the run had already done.
+
+`aix.vision.describe_image(image, prompt=..., model="claude-cli/opus")` works too: the CLI reads the image with only its `Read` tool, so vision is billed to the subscription. `image` may be a path, bytes, a PIL image, a `data:` URI or a list of them (several images in one question); non-file inputs go to a private temporary folder that is removed after the run, and `http(s)` URLs must be downloaded first.
 
 ## Quick Start
 
@@ -5665,7 +5667,7 @@ Create variations of an existing image.
 ...     var.save(f"variation_{i}.png")
 ```
 
-### aix.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, \*\*kwargs)
+### aix.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
 
 Describe (or answer a question about) `image` and return the text.
 
@@ -5675,7 +5677,7 @@ the instruction (default: a generic “describe this image”); pass a question
 for VQA or a rubric for a judgement. Everything past `image` is keyword.
 
 * **Parameters:**
-  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]) – The image (URL / path / bytes / PIL image / `data:` URI).
+  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]) – The image (URL / path / bytes / PIL image / `data:` URI).
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The text instruction accompanying the image.
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Vision-capable model id (e.g. `gpt-4o`, `claude-sonnet-4-6`,
     `gemini/gemini-1.5-pro`) or an alias. `None` → the configured
@@ -5685,13 +5687,28 @@ for VQA or a rubric for a judgement. Everything past `image` is keyword.
   * **max_tokens** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Cap on generated tokens (`None` → provider default).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Sampling temperature (`None` → provider default).
   * **detail** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Image detail hint (`"low"` | `"high"` | `"auto"`).
+  * **agent** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `claude-cli/` models only: the `claude_cli_agent` seam
+    (default [`aix.claude_cli.claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent)).
   * **\*\*kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – Extra provider-specific params forwarded to LiteLLM.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Returns:**
   The model’s text response.
+
+`claude-cli/` models (e.g. `claude-cli/opus`) see the image through the
+Claude Code CLI with only its `Read` tool, so the call is billed to the
+subscription. `image` may then also be a list or tuple of images (the
+multi-image form; the prompt can refer to them in order, “image 1”, …).
+Paths are read in place; bytes, PIL images and `data:` URIs are written to a
+private temporary folder that is removed afterwards. `http(s)` URLs are
+refused there (the CLI cannot fetch them): download first. The LiteLLM-only
+parameters (`api_key`, `max_tokens`, `temperature`, `detail`, extra
+kwargs) are not used on this route and raise `TypeError` if given.
+
 * **Raises:**
   [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If LiteLLM is not installed.
+* **Return type:**
+  [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ```pycon
 >>> describe_image("cat.jpg", prompt="Caption it.")
@@ -8800,7 +8817,7 @@ Filmmaking rubric, a locked reference *set*:
 True
 ```
 
-### aix.vision.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, \*\*kwargs)
+### aix.vision.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
 
 Describe (or answer a question about) `image` and return the text.
 
@@ -8810,7 +8827,7 @@ the instruction (default: a generic “describe this image”); pass a question
 for VQA or a rubric for a judgement. Everything past `image` is keyword.
 
 * **Parameters:**
-  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]) – The image (URL / path / bytes / PIL image / `data:` URI).
+  * **image** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any), [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]) – The image (URL / path / bytes / PIL image / `data:` URI).
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The text instruction accompanying the image.
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Vision-capable model id (e.g. `gpt-4o`, `claude-sonnet-4-6`,
     `gemini/gemini-1.5-pro`) or an alias. `None` → the configured
@@ -8820,13 +8837,28 @@ for VQA or a rubric for a judgement. Everything past `image` is keyword.
   * **max_tokens** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Cap on generated tokens (`None` → provider default).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Sampling temperature (`None` → provider default).
   * **detail** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Image detail hint (`"low"` | `"high"` | `"auto"`).
+  * **agent** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – `claude-cli/` models only: the `claude_cli_agent` seam
+    (default [`aix.claude_cli.claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent)).
   * **\*\*kwargs** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – Extra provider-specific params forwarded to LiteLLM.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Returns:**
   The model’s text response.
+
+`claude-cli/` models (e.g. `claude-cli/opus`) see the image through the
+Claude Code CLI with only its `Read` tool, so the call is billed to the
+subscription. `image` may then also be a list or tuple of images (the
+multi-image form; the prompt can refer to them in order, “image 1”, …).
+Paths are read in place; bytes, PIL images and `data:` URIs are written to a
+private temporary folder that is removed afterwards. `http(s)` URLs are
+refused there (the CLI cannot fetch them): download first. The LiteLLM-only
+parameters (`api_key`, `max_tokens`, `temperature`, `detail`, extra
+kwargs) are not used on this route and raise `TypeError` if given.
+
 * **Raises:**
   [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If LiteLLM is not installed.
+* **Return type:**
+  [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 ```pycon
 >>> describe_image("cat.jpg", prompt="Caption it.")
@@ -8876,18 +8908,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-06 10:04 UTC** from commit <a href="https://github.com/addaix/aix/commit/483f29cb73aa892356a5c809b4dd875962ba7ee4"><code>483f29c</code></a> on branch <code>master</code>, for **aix 0.0.81** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 20:04 UTC** from commit <a href="https://github.com/addaix/aix/commit/cba1300ae4c6d671416d7e6145e221fbd2bf213b"><code>cba1300</code></a> on branch <code>master</code>, for **aix 0.0.82** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.81) is behind the latest release on PyPI (0.0.82): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.82) is behind the latest release on PyPI (0.0.83): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/483f29cb73aa892356a5c809b4dd875962ba7ee4"><code>483f29cb73aa892356a5c809b4dd875962ba7ee4</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/cba1300ae4c6d671416d7e6145e221fbd2bf213b"><code>cba1300ae4c6d671416d7e6145e221fbd2bf213b</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8898,9 +8930,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47636277236">47636277236</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47695058969">47695058969</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>483f29cb73aa892356a5c809b4dd875962ba7ee4</code> (in the history of the built commit) |
+| Event commit | <code>cba1300ae4c6d671416d7e6145e221fbd2bf213b</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8925,13 +8957,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.82/">0.0.82</a>, newer than the documented version (0.0.81).
+Latest release: <a href="https://pypi.org/project/aix/0.0.83/">0.0.83</a>, newer than the documented version (0.0.82).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 483f29cb73aa892356a5c809b4dd875962ba7ee4
+git checkout cba1300ae4c6d671416d7e6145e221fbd2bf213b
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
