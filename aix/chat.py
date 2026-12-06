@@ -526,6 +526,38 @@ def _via_responses_if_needed(kwargs: dict) -> dict:
     return {**kwargs, "model": _RESPONSES_ROUTE + name}
 
 
+def _provider_kwargs(kwargs: dict) -> dict:
+    """The extra keywords for LiteLLM, with the portable ``effort`` renamed.
+
+    ``effort`` is the one name that sets a model's reasoning budget on every route
+    (``claude-cli/`` models send it as ``--effort``); LiteLLM calls the same thing
+    ``reasoning_effort``, so here it becomes that. The value is passed as given: which
+    levels a provider accepts (``minimal``, ``low``, ``medium``, ``high``, ...) is its
+    to say, and it refuses the rest. ``reasoning_effort`` keeps working; giving both
+    raises ``ValueError``.
+
+    >>> _provider_kwargs({"effort": "low", "top_p": 0.5})
+    {'top_p': 0.5, 'reasoning_effort': 'low'}
+    >>> _provider_kwargs({"top_p": 0.5})
+    {'top_p': 0.5}
+    >>> _provider_kwargs({"effort": "low", "reasoning_effort": "high"})
+    Traceback (most recent call last):
+        ...
+    ValueError: Pass the effort once: `effort=` or `reasoning_effort=`, not both.
+    """
+    if "effort" not in kwargs:
+        return kwargs
+    rest = dict(kwargs)
+    effort = rest.pop("effort")
+    if "reasoning_effort" in rest:
+        raise ValueError("Pass the effort once: `effort=` or `reasoning_effort=`, not both.")
+    if effort is not None:
+        if not isinstance(effort, str) or not effort:
+            raise ValueError(f"effort must be a non-empty string (or None), not {effort!r}")
+        rest["reasoning_effort"] = effort
+    return rest
+
+
 def _require_completion():
     """Resolve litellm's ``completion`` or raise an install hint.
 
@@ -638,7 +670,9 @@ def chat(
             / AIX config store for the model's provider (see aix.credentials).
         on_call: Optional ``fn(CallRecord)`` called after the call with the resolved
             model, the caller and the outcome (opt-in call log, see :mod:`aix.calllog`).
-        **kwargs: Additional provider-specific parameters passed to LiteLLM
+        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``
+            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed
+            to LiteLLM's ``reasoning_effort`` for every other model.
 
     Returns:
         If stream=False: Complete response as string
@@ -690,7 +724,7 @@ def chat(
     litellm_kwargs["stream"] = stream
 
     # Add any additional provider-specific kwargs
-    litellm_kwargs.update(kwargs)
+    litellm_kwargs.update(_provider_kwargs(kwargs))
 
     # Call LiteLLM
     response = completion(**litellm_kwargs)
@@ -792,7 +826,9 @@ def complete(
             invalid choice, showing the model its error (``None`` = config
             ``chat.schema_max_repairs``; ``0`` disables repair).
         api_key: Explicit API key; otherwise resolved as for :func:`chat`.
-        **kwargs: Additional provider-specific parameters passed to LiteLLM.
+        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``
+            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed
+            to LiteLLM's ``reasoning_effort`` for every other model.
 
     Returns:
         A :class:`Completion`.
@@ -852,7 +888,7 @@ def complete(
     litellm_kwargs.update({k: v for k, v in optional.items() if v is not None})
 
     if response_schema is None:
-        litellm_kwargs.update(kwargs)
+        litellm_kwargs.update(_provider_kwargs(kwargs))
         return Completion.from_response(completion(**litellm_kwargs))
 
     if max_repairs is None:
@@ -866,7 +902,7 @@ def complete(
         litellm_kwargs["messages"] = _with_instruction(
             litellm_kwargs["messages"], spec.instruction()
         )
-    litellm_kwargs.update(kwargs)
+    litellm_kwargs.update(_provider_kwargs(kwargs))
     return _validated(
         completion,
         Completion.from_response(completion(**litellm_kwargs)),

@@ -297,3 +297,46 @@ class TestResponsesRoute:
     def test_routed_model_keeps_its_output_limit(self):
         pytest.importorskip("litellm")
         assert _aix_chat.max_output_tokens("openai/responses/gpt-4o-mini") == 16384
+
+
+class TestEffort:
+    """``effort=`` is one keyword on every route: LiteLLM's ``reasoning_effort`` here."""
+
+    @pytest.mark.parametrize("call", [aix.chat, aix.complete])
+    def test_effort_becomes_reasoning_effort(self, fake_completion, call):
+        fake_completion.return_value = _fake_response(["ok"])
+        call("hi", model="gpt-4o-mini", effort="low")
+        sent = fake_completion.call_args.kwargs
+        assert sent["reasoning_effort"] == "low" and "effort" not in sent
+
+    def test_reasoning_effort_still_passes_through(self, fake_completion):
+        fake_completion.return_value = _fake_response(["ok"])
+        aix.complete("hi", model="gpt-4o-mini", reasoning_effort="minimal")
+        assert fake_completion.call_args.kwargs["reasoning_effort"] == "minimal"
+
+    def test_none_effort_sends_nothing(self, fake_completion):
+        fake_completion.return_value = _fake_response(["ok"])
+        aix.complete("hi", model="gpt-4o-mini", effort=None)
+        sent = fake_completion.call_args.kwargs
+        assert "effort" not in sent and "reasoning_effort" not in sent
+
+    def test_both_names_are_refused_before_a_call(self, fake_completion):
+        with pytest.raises(ValueError, match="once"):
+            aix.complete("hi", model="gpt-4o-mini", effort="low", reasoning_effort="high")
+        fake_completion.assert_not_called()
+
+    @pytest.mark.parametrize("bad", ["", 3, ["low"]])
+    def test_a_bad_effort_is_refused_before_a_call(self, fake_completion, bad):
+        with pytest.raises(ValueError, match="effort"):
+            aix.chat("hi", model="gpt-4o-mini", effort=bad)
+        fake_completion.assert_not_called()
+
+    def test_effort_with_a_response_schema(self, fake_completion):
+        fake_completion.return_value = _fake_response(['{"a": 1}'])
+        aix.complete(
+            "hi",
+            model="gpt-4o-mini",
+            effort="high",
+            response_schema={"type": "object", "properties": {"a": {"type": "integer"}}},
+        )
+        assert fake_completion.call_args.kwargs["reasoning_effort"] == "high"
