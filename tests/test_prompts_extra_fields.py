@@ -9,6 +9,7 @@ from aix.prompts import prompt_func
 
 @pytest.fixture(autouse=True)
 def echo_chat(monkeypatch):
+    monkeypatch.delenv("AIX_PROMPT_EXTRA_FIELDS", raising=False)
     monkeypatch.setattr(prompts, "chat", lambda prompt, **kw: prompt)
 
 
@@ -105,3 +106,33 @@ def test_a_name_that_is_also_a_field_is_not_a_literal_extra():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         f(a=1)
+
+
+def test_each_literal_keyword_warns_once_and_an_error_filter_raises_every_time():
+    f = prompt_func("{{p}} {{q}} {a}")
+    with pytest.warns(prompts.ExtraFieldsWarning, match="'p'"):
+        f(a=1, p=1)
+    with pytest.warns(prompts.ExtraFieldsWarning, match="'q'"):  # another keyword: again
+        f(a=1, p=1, q=1)
+    g = prompt_func("{{p}} {a}")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for _ in range(2):
+            with pytest.raises(prompts.ExtraFieldsWarning):
+                g(a=1, p=1)
+
+
+def test_a_json_sample_in_a_fence_is_not_a_set_of_placeholders():
+    f = prompt_func('Do {task}\n```\n{"name": "x", "k": {"inner": 1}} and {value}\n```')
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        f(task="x", name="n", inner=1)  # quoted JSON keys are not placeholders
+    with pytest.warns(prompts.ExtraFieldsWarning, match="value"):
+        f(task="x", value=1)
+
+
+def test_warn_mode_does_not_warn_twice_for_a_literal_keyword():
+    f = prompt_func("{{lit}} {a}", extra_fields="warn")
+    with pytest.warns(prompts.ExtraFieldsWarning) as record:
+        f(a=1, lit=2)
+    assert len(record) == 1

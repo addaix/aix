@@ -338,7 +338,7 @@ def _literal_placeholders(template: str) -> tuple[set, set]:
     fenced = {
         name
         for region in DFLT_IGNORE_PATTERN.findall(template)
-        for name in re.findall(r"\{(\w+)", region)
+        for name in re.findall(r"\{(\w+)(?::[^{}]*)?\}", region)
     }
     escaped = set(re.findall(r"\{\{(\w+)", DFLT_IGNORE_PATTERN.sub("", template)))
     return fenced, escaped
@@ -409,7 +409,8 @@ def prompt_func(
     >>> str(signature(prompt_func("{a} {b:x}")))
     "(*, a: str, b: str = 'x')"
 
-    A keyword that is not a field is dropped without a word by default; ``extra_fields``
+    A keyword that is not a field is dropped without a word by default (but one written
+    in a fence or as ``{{key}}`` warns, once per function); ``extra_fields``
     makes it an error (or a warning), naming the likely cause:
 
     >>> strict = prompt_func("Do {task}", extra_fields="raise")
@@ -524,7 +525,6 @@ def prompt_func(
         if extra_fields == "ignore" and literal_names:
             hit = [k for k in kwargs if k in literal_names and k not in warned]
             if hit:
-                warned.update(hit)
                 warnings.warn(
                     f"Ignored keyword(s) {hit}: not fields of the template, but written "
                     "where braces are literal text"
@@ -533,6 +533,7 @@ def prompt_func(
                     ExtraFieldsWarning,
                     stacklevel=2,
                 )
+                warned.update(hit)  # after the warning: a "error" filter raises every time
         extra = (
             [key for key in kwargs if key not in field_set]
             if extra_fields != "ignore"
