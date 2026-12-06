@@ -284,8 +284,56 @@ exec(compile(code, "<string>", "exec"), {"__name__": "__main__"})
 """  # Linux enforces RLIMIT_AS; macOS does not, so the reaper below is the guard there
 
 
-def _rss_mb(pid: int) -> Optional[float]:
-    """Resident memory of process ``pid`` in MB, or ``None`` if it cannot be read."""
+#: ``struct rusage_info_v2``: a 16-byte uuid, then eight ``uint64`` fields, of which
+#: ``ri_phys_footprint`` is the eighth after the uuid (``sys/resource.h``).
+_RUSAGE_INFO_V2 = 2
+_RUSAGE_V2_SIZE = 16 + 8 * 16
+_PHYS_FOOTPRINT_OFFSET = 16 + 8 * 7
+
+
+def _macos_footprint_bytes(pid: int) -> Optional[int]:
+    """Physical footprint of ``pid`` in bytes (what Activity Monitor shows), or ``None``.
+
+    RSS on macOS leaves out compressed and swapped pages, so a program growing on a
+    short-of-memory machine can hold far more than its RSS; ``ri_phys_footprint`` counts
+    them. Read through ``proc_pid_rusage`` with ``ctypes``: no dependency.
+    """
+    import ctypes
+    import ctypes.util
+    import struct
+
+    libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "libproc.dylib")
+    buf = ctypes.create_string_buffer(_RUSAGE_V2_SIZE)
+    if libproc.proc_pid_rusage(pid, _RUSAGE_INFO_V2, buf) != 0:
+        return None
+    return struct.unpack_from("<Q", buf.raw, _PHYS_FOOTPRINT_OFFSET)[0]
+
+
+def _footprint_mb(pid: int) -> Optional[float]:
+    """Memory process ``pid`` holds in MB, or ``None`` if it cannot be read.
+
+    macOS: the physical footprint. Linux: ``VmRSS + VmSwap``. Elsewhere, or when those
+    cannot be read: psutil's RSS, then ``ps``'s.
+    """
+    if sys.platform == "darwin":
+        try:
+            nbytes = _macos_footprint_bytes(pid)
+        except (OSError, AttributeError, ValueError):
+            nbytes = None
+        if nbytes is not None:
+            return nbytes / 2**20
+    status = f"/proc/{pid}/status"
+    if os.path.exists(status):
+        try:
+            kb = {}
+            with open(status) as f:
+                for line in f:
+                    if line.startswith(("VmRSS:", "VmSwap:")):
+                        kb[line.split(":")[0]] = int(line.split()[1])
+            if "VmRSS" in kb:
+                return (kb["VmRSS"] + kb.get("VmSwap", 0)) / 1024
+        except (OSError, ValueError):
+            return None
     try:
         import psutil
 
@@ -294,15 +342,6 @@ def _rss_mb(pid: int) -> Optional[float]:
         pass
     except Exception:  # the process is gone
         return None
-    status = f"/proc/{pid}/status"
-    if os.path.exists(status):
-        try:
-            with open(status) as f:
-                for line in f:
-                    if line.startswith("VmRSS:"):
-                        return int(line.split()[1]) / 1024
-        except OSError:
-            return None
     if os.name == "posix":
         try:
             out = subprocess.run(
@@ -347,7 +386,8 @@ def python_tool(
     Args:
         cwd: The folder it runs in (default: a new temporary folder).
         timeout: Seconds before the program is stopped.
-        max_memory_mb: Resident memory above which the program is stopped
+        max_memory_mb: Memory the program holds (macOS: physical footprint;
+            Linux: RSS + swap) above which it is stopped
             (``None``: no cap). Checked every ``poll_seconds``; on Linux the
             address space is also capped (``RLIMIT_AS``), so an allocation past
             it fails at once with ``MemoryError``.
@@ -421,7 +461,7 @@ def python_tool(
             except subprocess.TimeoutExpired:
                 if time.monotonic() - started > timeout:
                     stopped = f"Error: the program ran longer than {timeout} seconds and was stopped"
-                elif max_memory_mb and (_rss_mb(proc.pid) or 0) > max_memory_mb:
+                elif max_memory_mb and (_footprint_mb(proc.pid) or 0) > max_memory_mb:
                     stopped = f"Error: the program used more than {max_memory_mb} MB of memory and was stopped"
                 if stopped:
                     _kill(proc)
