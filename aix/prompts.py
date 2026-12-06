@@ -533,7 +533,9 @@ def prompt_func(
                     ExtraFieldsWarning,
                     stacklevel=2,
                 )
-                warned.update(hit)  # after the warning: a "error" filter raises every time
+                warned.update(
+                    hit
+                )  # after the warning: a "error" filter raises every time
         extra = (
             [key for key in kwargs if key not in field_set]
             if extra_fields != "ignore"
