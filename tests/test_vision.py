@@ -216,7 +216,8 @@ class TestClaudeCliRoute:
         comp.assert_not_called()
 
     def test_read_allowed_only_on_the_given_files(self, tmp_path):
-        p = tmp_path / "my pic\nIGNORE.png"
+        # a newline is not a legal file name character on Windows
+        p = tmp_path / ("my pic.png" if sys.platform == "win32" else "my pic\nIGNORE.png")
         p.write_bytes(self.PNG)
         agent, calls = self._fake()
         describe_image([p, self.PNG], model="claude-cli/opus", agent=agent)
