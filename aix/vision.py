@@ -242,7 +242,9 @@ def describe_image(
         }
         unused = sorted(k for k, v in given.items() if v is not None)
         if unused:
-            raise TypeError(f"Not supported for claude-cli/ models: {', '.join(unused)}")
+            raise TypeError(
+                f"Not supported for claude-cli/ models: {', '.join(unused)}"
+            )
         return _describe_with_claude_cli(image, prompt=prompt, model=model, agent=agent)
     if agent is not None:
         raise TypeError("agent= is only used with claude-cli/ models")
@@ -329,9 +331,13 @@ def _describe_with_claude_cli(
 
 def _cli_prompt(prompt: str, paths: "list[Path]") -> str:
     if len(paths) == 1:
-        listing = f"Read the image file {json.dumps(str(paths[0]))} and use it to answer."
+        listing = (
+            f"Read the image file {json.dumps(str(paths[0]))} and use it to answer."
+        )
     else:
-        files = "\n".join(f"image {i}: {json.dumps(str(p))}" for i, p in enumerate(paths, 1))
+        files = "\n".join(
+            f"image {i}: {json.dumps(str(p))}" for i, p in enumerate(paths, 1)
+        )
         listing = f"Read each of these image files and use them to answer:\n{files}"
     return f"{listing}\n\n{prompt}"
 
