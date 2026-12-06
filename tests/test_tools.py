@@ -166,3 +166,94 @@ def test_python_tool_kills_what_the_program_started():
     time.sleep(0.5)
     with pytest.raises(ProcessLookupError):
         os.kill(child, 0)
+
+
+# ------------------------------------------------------------- memory footprint
+
+
+def test_footprint_of_a_live_process_is_at_least_what_it_holds():
+    from aix.tools import _footprint_mb
+
+    if os.name != "posix":
+        pytest.importorskip("psutil")  # the only reader on Windows
+    mb = _footprint_mb(os.getpid())
+    assert mb is not None and mb > 10  # a Python interpreter holds more than 10 MB
+    held = bytearray(50 * 2**20)
+    held[::4096] = b"1" * len(held[::4096])
+    assert _footprint_mb(os.getpid()) >= mb + 40
+    del held
+
+
+def test_footprint_of_a_missing_process_is_none():
+    from aix.tools import _footprint_mb
+
+    if os.name != "posix":
+        pytest.importorskip("psutil")
+    assert _footprint_mb(2**22 + 12345) is None
+
+
+def test_footprint_on_linux_counts_swap(monkeypatch, tmp_path):
+    import builtins
+    import aix.tools as tools
+
+    status = "Name:\tx\nVmRSS:\t   2048 kB\nVmSwap:\t   1024 kB\n"
+    monkeypatch.setattr(tools.sys, "platform", "linux")
+    monkeypatch.setattr(tools.os.path, "exists", lambda p: p == "/proc/42/status")
+    real_open = builtins.open
+    monkeypatch.setattr(
+        builtins,
+        "open",
+        lambda p, *a, **k: __import__("io").StringIO(status)
+        if p == "/proc/42/status"
+        else real_open(p, *a, **k),
+    )
+    assert tools._footprint_mb(42) == pytest.approx(3.0)  # (2048 + 1024) kB
+
+
+def test_footprint_on_macos_reads_ri_phys_footprint(monkeypatch):
+    """The macOS branch with ``ctypes`` faked (a real-Mac check is not done here): the
+    footprint is the ``uint64`` at byte 72 of ``rusage_info_v2``, read as bytes -> MB."""
+    import ctypes
+    import struct
+    import aix.tools as tools
+
+    assert tools._PHYS_FOOTPRINT_OFFSET == 72 and tools._RUSAGE_V2_SIZE == 144
+    asked = []
+
+    class FakeLibproc:
+        def proc_pid_rusage(self, pid, flavor, buf):
+            asked.append((pid, flavor, len(buf)))
+            struct.pack_into("<Q", buf, 64, 111 * 2**20)  # ri_resident_size: not it
+            struct.pack_into("<Q", buf, 72, 300 * 2**20)  # ri_phys_footprint
+            return 0
+
+    monkeypatch.setattr(tools.sys, "platform", "darwin")
+    monkeypatch.setattr(ctypes, "CDLL", lambda name: FakeLibproc())
+    assert tools._footprint_mb(1234) == pytest.approx(300.0)
+    assert asked == [(1234, 2, 144)]
+
+
+def test_footprint_on_macos_falls_back_when_libproc_fails(monkeypatch):
+    import ctypes
+    import aix.tools as tools
+
+    class Failing:
+        def proc_pid_rusage(self, *a):
+            return -1
+
+    monkeypatch.setattr(tools.sys, "platform", "darwin")
+    monkeypatch.setattr(ctypes, "CDLL", lambda name: Failing())
+    mb = tools._footprint_mb(os.getpid())  # falls through to /proc, psutil or ps
+    assert mb is None or mb > 0
+
+
+def test_the_reaper_alone_stops_a_program_past_the_cap(monkeypatch):
+    """Without RLIMIT_AS (as on macOS) only the reaper guards the cap."""
+    if os.name != "posix":
+        pytest.skip("POSIX only")
+    import aix.tools as tools
+
+    monkeypatch.setattr(tools.sys, "platform", "freebsd")  # no RLIMIT_AS, no libproc
+    run_python = python_tool(timeout=30, max_memory_mb=150)
+    out = run_python("import time; x = bytearray(400 * 2**20); x[::4096] = b'1' * len(x[::4096]); time.sleep(20)")
+    assert "more than 150 MB of memory and was stopped" in out
