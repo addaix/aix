@@ -426,8 +426,9 @@ def _claude_cli_route(prompt, model, **params):
     model = resolve_model(model or _get_config().chat.model)
     if not is_claude_cli_model(model):
         return None
+    effort = params.pop("effort", None)  # the one extra keyword the CLI honours
     refuse_unsupported(**params)
-    return claude_cli_complete(_normalize_prompt(prompt), model=model)
+    return claude_cli_complete(_normalize_prompt(prompt), model=model, effort=effort)
 
 
 _OUTPUT_CAP_KEYS = ("max_tokens", "max_completion_tokens")

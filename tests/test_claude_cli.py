@@ -337,3 +337,43 @@ def test_an_agent_run_refuses_a_bad_model_or_no_turn_limit(monkeypatch, kw, matc
     with pytest.raises(ValueError, match=match):
         run("go")
     assert not made
+
+
+# --------------------------------------------------------------------------- effort
+
+
+@pytest.mark.parametrize("level", claude_cli.EFFORT_LEVELS)
+def test_effort_reaches_the_cli_through_chat_and_complete(fake_cli, level):
+    aix.chat("hi", model="claude-cli/opus", effort=level)
+    aix.complete("hi", model="claude-cli/opus", effort=level)
+    for argv, _ in fake_cli:
+        assert argv[argv.index("--effort") + 1] == level
+
+
+def test_no_effort_means_no_flag(fake_cli):
+    aix.chat("hi", model="claude-cli/haiku")
+    assert "--effort" not in fake_cli[0][0]
+
+
+@pytest.mark.parametrize("bad", ["huge", "", "HIGH", 3])
+def test_an_unknown_effort_fails_before_any_subprocess(fake_cli, bad):
+    with pytest.raises(ValueError, match="effort must be one of"):
+        aix.chat("hi", model="claude-cli/haiku", effort=bad)
+    with pytest.raises(ValueError, match="effort must be one of"):
+        claude_cli.claude_cli_complete(
+            [{"role": "user", "content": "hi"}], model="claude-cli/haiku", effort=bad
+        )
+    assert not fake_cli
+
+
+def test_an_agent_run_takes_effort_and_validates_it_first(monkeypatch):
+    made, run = _agent(
+        monkeypatch, inits=[TOOLS], effort="xhigh", replies=[{"text": "ok", "calls": []}]
+    )
+    run("go")
+    argv = made[0].argv
+    assert argv[argv.index("--effort") + 1] == "xhigh"
+    made, run = _agent(monkeypatch, inits=[TOOLS], effort="bogus", replies=[])
+    with pytest.raises(ValueError, match="effort must be one of"):
+        run("go")
+    assert not made  # no process was started
