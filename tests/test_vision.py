@@ -120,3 +120,93 @@ class TestDescribeImage:
         with patch.object(_aix_vision, "_litellm_completion", None):
             with pytest.raises(ImportError, match="LiteLLM is required"):
                 describe_image("https://x/a.jpg", model="gpt-4o")
+
+
+class TestClaudeCliRoute:
+    """``claude-cli/`` models read the image through ``claude_cli_agent`` + ``Read``."""
+
+    PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 8
+
+    @pytest.fixture(autouse=True)
+    def _cli_on_path(self, monkeypatch):
+        from aix import claude_cli
+
+        monkeypatch.setattr(claude_cli.shutil, "which", lambda _: "/usr/bin/claude")
+
+    @staticmethod
+    def _fake():
+        from types import SimpleNamespace
+
+        calls = []
+
+        def agent(prompt, **kw):
+            import re
+
+            files = re.findall(r"(/\S+\.(?:png|jpg))", prompt)
+            kw["exists"] = [__import__("os").path.isfile(f) for f in files]
+            kw["files"] = files
+            calls.append((prompt, kw))
+            return SimpleNamespace(text="a shelf")
+
+        return agent, calls
+
+    def test_bytes_written_to_temp_then_cleaned(self):
+        import os
+
+        agent, calls = self._fake()
+        out = describe_image(
+            self.PNG, prompt="List the spines.", model="claude-cli/opus", agent=agent
+        )
+        assert out == "a shelf"
+        prompt, kw = calls[0]
+        assert kw["model"] == "claude-cli/opus"
+        assert tuple(kw["builtin_tools"]) == ("Read",)
+        assert "List the spines." in prompt
+        assert kw["exists"] == [True]  # the file existed during the run
+        assert not os.path.exists(kw["files"][0])  # and is gone after
+
+    def test_path_read_in_place_not_copied(self, tmp_path):
+        p = tmp_path / "a.png"
+        p.write_bytes(self.PNG)
+        agent, calls = self._fake()
+        describe_image(p, model="claude-cli/haiku", agent=agent)
+        assert calls[0][1]["files"] == [str(p.resolve())]
+        assert p.exists()
+
+    def test_multi_image_data_uri_and_bytes(self):
+        import base64
+
+        uri = "data:image/png;base64," + base64.b64encode(self.PNG).decode()
+        agent, calls = self._fake()
+        describe_image([uri, self.PNG], prompt="Compare.", model="claude-cli/opus", agent=agent)
+        prompt, kw = calls[0]
+        assert "image 1:" in prompt and "image 2:" in prompt
+        assert len(kw["files"]) == 2 and kw["exists"] == [True, True]
+
+    def test_cleanup_when_agent_raises(self):
+        import os
+
+        seen = []
+
+        def boom(prompt, **kw):
+            import re
+
+            seen.extend(re.findall(r"(/\S+\.png)", prompt))
+            raise RuntimeError("cli died")
+
+        with pytest.raises(RuntimeError):
+            describe_image(self.PNG, model="claude-cli/opus", agent=boom)
+        assert seen and not os.path.exists(seen[0])
+
+    def test_url_refused_and_litellm_params_rejected(self):
+        agent, _ = self._fake()
+        with pytest.raises(ValueError, match="cannot fetch URLs"):
+            describe_image("https://x/y.jpg", model="claude-cli/opus", agent=agent)
+        with pytest.raises(TypeError, match="max_tokens"):
+            describe_image(self.PNG, model="claude-cli/opus", agent=agent, max_tokens=5)
+
+    def test_litellm_not_touched(self):
+        agent, _ = self._fake()
+        with patch.object(_aix_vision, "_completion") as comp:
+            describe_image(self.PNG, model="claude-cli/opus", agent=agent)
+        comp.assert_not_called()
