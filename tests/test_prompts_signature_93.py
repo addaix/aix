@@ -27,9 +27,12 @@ def test_identifier_fields_still_get_a_signature():
 
 
 def test_extra_fields_ignore_is_the_default_and_the_historical_behaviour(monkeypatch):
+    import pytest
+
     monkeypatch.setattr(prompts, "chat", lambda prompt, **kw: prompt)
     f = prompt_func("Do {task}.\n```json\n{output_schema}\n```")
-    assert f(task="x", output_schema="{...}") == "Do x.\n```json\n{output_schema}\n```"  # dropped without a word
+    with pytest.warns(UserWarning, match="output_schema"):  # dropped, but not in silence (#106)
+        assert f(task="x", output_schema="{...}") == "Do x.\n```json\n{output_schema}\n```"
 
 
 def test_extra_fields_raise_names_the_unknown_keyword_and_the_fence_hint(monkeypatch):
