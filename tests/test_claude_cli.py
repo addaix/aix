@@ -346,8 +346,47 @@ def test_an_agent_run_refuses_a_bad_model_or_no_turn_limit(monkeypatch, kw, matc
 def test_effort_reaches_the_cli_through_chat_and_complete(fake_cli, level):
     aix.chat("hi", model="claude-cli/opus", effort=level)
     aix.complete("hi", model="claude-cli/opus", effort=level)
+    assert len(fake_cli) == 2
     for argv, _ in fake_cli:
         assert argv[argv.index("--effort") + 1] == level
+
+
+def test_effort_does_not_hide_another_refused_keyword(fake_cli):
+    with pytest.raises(ValueError, match="temperature"):
+        aix.chat("hi", model="claude-cli/haiku", effort="high", temperature=0.5)
+    assert not fake_cli
+
+
+def test_effort_twice_is_refused(fake_cli):
+    with pytest.raises(ValueError, match="once"):
+        claude_cli.claude_cli_complete(
+            [{"role": "user", "content": "hi"}], model="claude-cli/haiku",
+            effort="low", extra_args=["--effort", "max"],
+        )
+    assert not fake_cli
+
+
+def test_effort_equal_to_everything_is_not_accepted(fake_cli):
+    class Always(str):
+        def __eq__(self, other):
+            return True
+
+        __hash__ = str.__hash__
+
+    argv = claude_cli._effort_args(Always("low"))
+    assert type(argv[1]) is str
+
+
+def test_effort_follows_an_explicit_allowed_tools_list(monkeypatch):
+    made, run = _agent(
+        monkeypatch, inits=[TOOLS], effort="low", allowed_tools=["mcp__notes__search"],
+        replies=[{"text": "ok", "calls": []}],
+    )
+    run("go")
+    argv = made[0].argv
+    i = argv.index("--allowedTools")
+    assert argv[i + 1] == "mcp__notes__search" and argv[i + 2].startswith("--")
+    assert argv[argv.index("--effort") + 1] == "low"
 
 
 def test_no_effort_means_no_flag(fake_cli):

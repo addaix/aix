@@ -81,11 +81,11 @@ def _effort_args(effort: Optional[str]) -> list[str]:
     """
     if effort is None:
         return []
-    if effort not in EFFORT_LEVELS:
+    if not isinstance(effort, str) or effort not in EFFORT_LEVELS:
         raise ValueError(
             f"effort must be one of {', '.join(EFFORT_LEVELS)} (or None), not {effort!r}"
         )
-    return ["--effort", effort]
+    return ["--effort", EFFORT_LEVELS[EFFORT_LEVELS.index(effort)]]  # the plain str
 
 
 def is_claude_cli_model(model: Optional[str]) -> bool:
@@ -157,7 +157,9 @@ def claude_cli_complete(
     ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's
     reasoning budget through ``--effort``; any other value raises ``ValueError`` before
     the CLI starts. ``runner`` is the ``subprocess.run`` seam (default: looked up at
-    call time). A CLI error
+    call time).
+
+    A CLI error
     (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.
     """
     from aix.chat import Completion, Usage
@@ -168,6 +170,9 @@ def claude_cli_complete(
             f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')"
         )
     effort_args = _effort_args(effort)
+    extra_args = list(extra_args)
+    if effort_args and "--effort" in extra_args:
+        raise ValueError("Pass the effort once: `effort=`, not also in `extra_args`.")
     system, stdin = _split_messages(messages)
     argv = [
         "claude", "-p", "--model", name, "--output-format", "json",
