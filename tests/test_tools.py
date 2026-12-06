@@ -174,6 +174,8 @@ def test_python_tool_kills_what_the_program_started():
 def test_footprint_of_a_live_process_is_at_least_what_it_holds():
     from aix.tools import _footprint_mb
 
+    if os.name != "posix":
+        pytest.importorskip("psutil")  # the only reader on Windows
     mb = _footprint_mb(os.getpid())
     assert mb is not None and mb > 10  # a Python interpreter holds more than 10 MB
     held = bytearray(50 * 2**20)
@@ -185,6 +187,8 @@ def test_footprint_of_a_live_process_is_at_least_what_it_holds():
 def test_footprint_of_a_missing_process_is_none():
     from aix.tools import _footprint_mb
 
+    if os.name != "posix":
+        pytest.importorskip("psutil")
     assert _footprint_mb(2**22 + 12345) is None
 
 
