@@ -570,8 +570,56 @@
 <span class="s2">"""</span>  <span class="c1"># Linux enforces RLIMIT_AS; macOS does not, so the reaper below is the guard there</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_rss_mb</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""Resident memory of process ``pid`` in MB, or ``None`` if it cannot be read."""</span>
+<span class="c1">#: ``struct rusage_info_v2``: a 16-byte uuid, then eight ``uint64`` fields, of which</span>
+<span class="c1">#: ``ri_phys_footprint`` is the eighth after the uuid (``sys/resource.h``).</span>
+<span class="n">_RUSAGE_INFO_V2</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">_RUSAGE_V2_SIZE</span> <span class="o">=</span> <span class="mi">16</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="mi">16</span>
+<span class="n">_PHYS_FOOTPRINT_OFFSET</span> <span class="o">=</span> <span class="mi">16</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="mi">7</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_macos_footprint_bytes</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Physical footprint of ``pid`` in bytes (what Activity Monitor shows), or ``None``.</span>
+
+<span class="sd">    RSS on macOS leaves out compressed and swapped pages, so a program growing on a</span>
+<span class="sd">    short-of-memory machine can hold far more than its RSS; ``ri_phys_footprint`` counts</span>
+<span class="sd">    them. Read through ``proc_pid_rusage`` with ``ctypes``: no dependency.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">ctypes.util</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">struct</span>
+
+    <span class="n">libproc</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">CDLL</span><span class="p">(</span><span class="n">ctypes</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_library</span><span class="p">(</span><span class="s2">"proc"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"libproc.dylib"</span><span class="p">)</span>
+    <span class="n">buf</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">create_string_buffer</span><span class="p">(</span><span class="n">_RUSAGE_V2_SIZE</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">libproc</span><span class="o">.</span><span class="n">proc_pid_rusage</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">_RUSAGE_INFO_V2</span><span class="p">,</span> <span class="n">buf</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">struct</span><span class="o">.</span><span class="n">unpack_from</span><span class="p">(</span><span class="s2">"&lt;Q"</span><span class="p">,</span> <span class="n">buf</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="n">_PHYS_FOOTPRINT_OFFSET</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_footprint_mb</span><span class="p">(</span><span class="n">pid</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Memory process ``pid`` holds in MB, or ``None`` if it cannot be read.</span>
+
+<span class="sd">    macOS: the physical footprint. Linux: ``VmRSS + VmSwap``. Elsewhere, or when those</span>
+<span class="sd">    cannot be read: psutil's RSS, then ``ps``'s.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">nbytes</span> <span class="o">=</span> <span class="n">_macos_footprint_bytes</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="n">nbytes</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">nbytes</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">nbytes</span> <span class="o">/</span> <span class="mi">2</span><span class="o">**</span><span class="mi">20</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"/proc/</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2">/status"</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">status</span><span class="p">):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">kb</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">status</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"VmRSS:"</span><span class="p">,</span> <span class="s2">"VmSwap:"</span><span class="p">)):</span>
+                        <span class="n">kb</span><span class="p">[</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">if</span> <span class="s2">"VmRSS"</span> <span class="ow">in</span> <span class="n">kb</span><span class="p">:</span>
+                <span class="k">return</span> <span class="p">(</span><span class="n">kb</span><span class="p">[</span><span class="s2">"VmRSS"</span><span class="p">]</span> <span class="o">+</span> <span class="n">kb</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"VmSwap"</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span> <span class="o">/</span> <span class="mi">1024</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">psutil</span>
 
@@ -580,15 +628,6 @@
         <span class="k">pass</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># the process is gone</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">status</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"/proc/</span><span class="si">{</span><span class="n">pid</span><span class="si">}</span><span class="s2">/status"</span>
-    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="n">status</span><span class="p">):</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">status</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-                <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">f</span><span class="p">:</span>
-                    <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"VmRSS:"</span><span class="p">):</span>
-                        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="mi">1</span><span class="p">])</span> <span class="o">/</span> <span class="mi">1024</span>
-        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-            <span class="k">return</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
@@ -635,7 +674,8 @@
 <span class="sd">    Args:</span>
 <span class="sd">        cwd: The folder it runs in (default: a new temporary folder).</span>
 <span class="sd">        timeout: Seconds before the program is stopped.</span>
-<span class="sd">        max_memory_mb: Resident memory above which the program is stopped</span>
+<span class="sd">        max_memory_mb: Memory the program holds (macOS: physical footprint;</span>
+<span class="sd">            Linux: RSS + swap) above which it is stopped</span>
 <span class="sd">            (``None``: no cap). Checked every ``poll_seconds``; on Linux the</span>
 <span class="sd">            address space is also capped (``RLIMIT_AS``), so an allocation past</span>
 <span class="sd">            it fails at once with ``MemoryError``.</span>
@@ -709,7 +749,7 @@
             <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
                 <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span> <span class="o">&gt;</span> <span class="n">timeout</span><span class="p">:</span>
                     <span class="n">stopped</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Error: the program ran longer than </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2"> seconds and was stopped"</span>
-                <span class="k">elif</span> <span class="n">max_memory_mb</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_rss_mb</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_memory_mb</span><span class="p">:</span>
+                <span class="k">elif</span> <span class="n">max_memory_mb</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_footprint_mb</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">pid</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_memory_mb</span><span class="p">:</span>
                     <span class="n">stopped</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Error: the program used more than </span><span class="si">{</span><span class="n">max_memory_mb</span><span class="si">}</span><span class="s2"> MB of memory and was stopped"</span>
                 <span class="k">if</span> <span class="n">stopped</span><span class="p">:</span>
                     <span class="n">_kill</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span>
@@ -759,7 +799,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c75de3d1"></script>
+</div><script src="../../_static/documentation_options.js?v=cc538482"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

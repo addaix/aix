@@ -1,4 +1,4 @@
-> built 2026-12-06 09:51 UTC from b1145da (master) · aix 0.0.79. Details: build_info.json
+> built 2026-12-06 09:59 UTC from ca5cd1f (master) · aix 0.0.80. Details: build_info.json
 
 # index.html.md
 
@@ -6313,7 +6313,8 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
-  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Memory the program holds (macOS: physical footprint;
+    Linux: RSS + swap) above which it is stopped
     (`None`: no cap). Checked every `poll_seconds`; on Linux the
     address space is also capped (`RLIMIT_AS`), so an allocation past
     it fails at once with `MemoryError`.
@@ -8098,7 +8099,8 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
-  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Memory the program holds (macOS: physical footprint;
+    Linux: RSS + swap) above which it is stopped
     (`None`: no cap). Checked every `poll_seconds`; on Linux the
     address space is also capped (`RLIMIT_AS`), so an allocation past
     it fails at once with `MemoryError`.
@@ -8870,16 +8872,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-06 09:51 UTC** from commit <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da</code></a> on branch <code>master</code>, for **aix 0.0.79** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-06 09:59 UTC** from commit <a href="https://github.com/addaix/aix/commit/ca5cd1fdba68f2edb35274806265cdde194477af"><code>ca5cd1f</code></a> on branch <code>master</code>, for **aix 0.0.80** (from <code>pyproject.toml</code>).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.80) is behind the latest release on PyPI (0.0.81): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/b1145da1d978480494d6f8926c93445cebcf648d"><code>b1145da1d978480494d6f8926c93445cebcf648d</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/ca5cd1fdba68f2edb35274806265cdde194477af"><code>ca5cd1fdba68f2edb35274806265cdde194477af</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8890,9 +8894,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47635133962">47635133962</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/47635767485">47635767485</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>b1145da1d978480494d6f8926c93445cebcf648d</code> (in the history of the built commit) |
+| Event commit | <code>ca5cd1fdba68f2edb35274806265cdde194477af</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8917,13 +8921,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.79/">0.0.79</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/aix/0.0.81/">0.0.81</a>, newer than the documented version (0.0.80).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout b1145da1d978480494d6f8926c93445cebcf648d
+git checkout ca5cd1fdba68f2edb35274806265cdde194477af
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

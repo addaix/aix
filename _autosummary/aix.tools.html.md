@@ -81,7 +81,8 @@ A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 * **Parameters:**
   * **cwd** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike), [`None`](https://docs.python.org/3/builtins/constants.html#None)]) – The folder it runs in (default: a new temporary folder).
   * **timeout** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Seconds before the program is stopped.
-  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Resident memory above which the program is stopped
+  * **max_memory_mb** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Memory the program holds (macOS: physical footprint;
+    Linux: RSS + swap) above which it is stopped
     (`None`: no cap). Checked every `poll_seconds`; on Linux the
     address space is also capped (`RLIMIT_AS`), so an allocation past
     it fails at once with `MemoryError`.

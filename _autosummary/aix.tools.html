@@ -392,7 +392,8 @@ the whole conversation (to continue it, or to log it).</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>cwd</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Union" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Union</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">PathLike</span></code></a>, <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span>) – The folder it runs in (default: a new temporary folder).</p></li>
 <li><p><strong>timeout</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span>) – Seconds before the program is stopped.</p></li>
-<li><p><strong>max_memory_mb</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span>) – Resident memory above which the program is stopped
+<li><p><strong>max_memory_mb</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span>) – Memory the program holds (macOS: physical footprint;
+Linux: RSS + swap) above which it is stopped
 (<code class="docutils literal notranslate"><span class="pre">None</span></code>: no cap). Checked every <code class="docutils literal notranslate"><span class="pre">poll_seconds</span></code>; on Linux the
 address space is also capped (<code class="docutils literal notranslate"><span class="pre">RLIMIT_AS</span></code>), so an allocation past
 it fails at once with <code class="docutils literal notranslate"><span class="pre">MemoryError</span></code>.</p></li>
@@ -571,7 +572,7 @@ docstring’s first paragraph.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=c75de3d1"></script>
+</div><script src="../_static/documentation_options.js?v=cc538482"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
