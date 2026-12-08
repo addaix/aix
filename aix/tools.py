@@ -284,10 +284,13 @@ exec(compile(code, "<string>", "exec"), {"__name__": "__main__"})
 """  # Linux enforces RLIMIT_AS; macOS does not, so the reaper below is the guard there
 
 
-#: ``struct rusage_info_v2``: a 16-byte uuid, then eight ``uint64`` fields, of which
-#: ``ri_phys_footprint`` is the eighth after the uuid (``sys/resource.h``).
+#: ``struct rusage_info_v2``: a 16-byte uuid, then eighteen ``uint64`` fields, of which
+#: ``ri_phys_footprint`` is the eighth (``sys/resource.h``). The kernel writes the whole
+#: struct, so the buffer must hold all of it (a short one is overrun); the headroom is
+#: kept in case a later macOS grows the flavour.
 _RUSAGE_INFO_V2 = 2
-_RUSAGE_V2_SIZE = 16 + 8 * 16
+_RUSAGE_V2_SIZE = 16 + 8 * 18
+_RUSAGE_BUFFER_SIZE = 2 * _RUSAGE_V2_SIZE
 _PHYS_FOOTPRINT_OFFSET = 16 + 8 * 7
 
 
@@ -303,7 +306,7 @@ def _macos_footprint_bytes(pid: int) -> Optional[int]:
     import struct
 
     libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "libproc.dylib")
-    buf = ctypes.create_string_buffer(_RUSAGE_V2_SIZE)
+    buf = ctypes.create_string_buffer(_RUSAGE_BUFFER_SIZE)
     if libproc.proc_pid_rusage(pid, _RUSAGE_INFO_V2, buf) != 0:
         return None
     return struct.unpack_from("<Q", buf.raw, _PHYS_FOOTPRINT_OFFSET)[0]

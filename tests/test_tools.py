@@ -217,7 +217,7 @@ def test_footprint_on_macos_reads_ri_phys_footprint(monkeypatch):
     import struct
     import aix.tools as tools
 
-    assert tools._PHYS_FOOTPRINT_OFFSET == 72 and tools._RUSAGE_V2_SIZE == 144
+    assert tools._PHYS_FOOTPRINT_OFFSET == 72 and tools._RUSAGE_V2_SIZE == 160
     asked = []
 
     class FakeLibproc:
@@ -230,7 +230,7 @@ def test_footprint_on_macos_reads_ri_phys_footprint(monkeypatch):
     monkeypatch.setattr(tools.sys, "platform", "darwin")
     monkeypatch.setattr(ctypes, "CDLL", lambda name: FakeLibproc())
     assert tools._footprint_mb(1234) == pytest.approx(300.0)
-    assert asked == [(1234, 2, 144)]
+    assert asked == [(1234, 2, tools._RUSAGE_BUFFER_SIZE)]
 
 
 def test_footprint_on_macos_falls_back_when_libproc_fails(monkeypatch):
@@ -257,3 +257,24 @@ def test_the_reaper_alone_stops_a_program_past_the_cap(monkeypatch):
     run_python = python_tool(timeout=30, max_memory_mb=150)
     out = run_python("import time; x = bytearray(400 * 2**20); x[::4096] = b'1' * len(x[::4096]); time.sleep(20)")
     assert "more than 150 MB of memory and was stopped" in out
+
+
+def test_the_rusage_buffer_holds_the_whole_struct_the_kernel_writes():
+    """``proc_pid_rusage`` writes all of ``rusage_info_v2`` (160 bytes): a shorter buffer
+    is overrun. Measured with a sentinel, on macOS only."""
+    import ctypes
+    import ctypes.util
+    import os
+    import sys
+
+    import pytest
+
+    from aix import tools
+
+    if sys.platform != "darwin":
+        pytest.skip("proc_pid_rusage is macOS only")
+    lib = ctypes.CDLL(ctypes.util.find_library("proc") or "libproc.dylib")
+    buf = ctypes.create_string_buffer(b"\xaa" * 512, 512)
+    assert lib.proc_pid_rusage(os.getpid(), tools._RUSAGE_INFO_V2, buf) == 0
+    written = max(i for i, b in enumerate(buf.raw) if b != 0xAA) + 1
+    assert written <= tools._RUSAGE_V2_SIZE <= tools._RUSAGE_BUFFER_SIZE
