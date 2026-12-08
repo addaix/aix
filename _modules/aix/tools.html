@@ -570,10 +570,13 @@
 <span class="s2">"""</span>  <span class="c1"># Linux enforces RLIMIT_AS; macOS does not, so the reaper below is the guard there</span>
 
 
-<span class="c1">#: ``struct rusage_info_v2``: a 16-byte uuid, then eight ``uint64`` fields, of which</span>
-<span class="c1">#: ``ri_phys_footprint`` is the eighth after the uuid (``sys/resource.h``).</span>
+<span class="c1">#: ``struct rusage_info_v2``: a 16-byte uuid, then eighteen ``uint64`` fields, of which</span>
+<span class="c1">#: ``ri_phys_footprint`` is the eighth (``sys/resource.h``). The kernel writes the whole</span>
+<span class="c1">#: struct, so the buffer must hold all of it (a short one is overrun); the headroom is</span>
+<span class="c1">#: kept in case a later macOS grows the flavour.</span>
 <span class="n">_RUSAGE_INFO_V2</span> <span class="o">=</span> <span class="mi">2</span>
-<span class="n">_RUSAGE_V2_SIZE</span> <span class="o">=</span> <span class="mi">16</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="mi">16</span>
+<span class="n">_RUSAGE_V2_SIZE</span> <span class="o">=</span> <span class="mi">16</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="mi">18</span>
+<span class="n">_RUSAGE_BUFFER_SIZE</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">_RUSAGE_V2_SIZE</span>
 <span class="n">_PHYS_FOOTPRINT_OFFSET</span> <span class="o">=</span> <span class="mi">16</span> <span class="o">+</span> <span class="mi">8</span> <span class="o">*</span> <span class="mi">7</span>
 
 
@@ -589,7 +592,7 @@
     <span class="kn">import</span><span class="w"> </span><span class="nn">struct</span>
 
     <span class="n">libproc</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">CDLL</span><span class="p">(</span><span class="n">ctypes</span><span class="o">.</span><span class="n">util</span><span class="o">.</span><span class="n">find_library</span><span class="p">(</span><span class="s2">"proc"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"libproc.dylib"</span><span class="p">)</span>
-    <span class="n">buf</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">create_string_buffer</span><span class="p">(</span><span class="n">_RUSAGE_V2_SIZE</span><span class="p">)</span>
+    <span class="n">buf</span> <span class="o">=</span> <span class="n">ctypes</span><span class="o">.</span><span class="n">create_string_buffer</span><span class="p">(</span><span class="n">_RUSAGE_BUFFER_SIZE</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">libproc</span><span class="o">.</span><span class="n">proc_pid_rusage</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="n">_RUSAGE_INFO_V2</span><span class="p">,</span> <span class="n">buf</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">None</span>
     <span class="k">return</span> <span class="n">struct</span><span class="o">.</span><span class="n">unpack_from</span><span class="p">(</span><span class="s2">"&lt;Q"</span><span class="p">,</span> <span class="n">buf</span><span class="o">.</span><span class="n">raw</span><span class="p">,</span> <span class="n">_PHYS_FOOTPRINT_OFFSET</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
@@ -799,7 +802,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=ece21e69"></script>
+</div><script src="../../_static/documentation_options.js?v=04c15fd9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

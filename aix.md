@@ -1,4 +1,4 @@
-> built 2026-12-06 21:14 UTC from 9ca6e2f (master) · aix 0.0.83. Details: build_info.json
+> built 2026-12-08 12:37 UTC from 4fd7d27 (master) · aix 0.0.84. Details: build_info.json
 
 # index.html.md
 
@@ -8912,18 +8912,18 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 
 # About this build
 
-This documentation was built on **2026-12-06 21:14 UTC** from commit <a href="https://github.com/addaix/aix/commit/9ca6e2f39d0f2398762a347a843a8658070fdf0e"><code>9ca6e2f</code></a> on branch <code>master</code>, for **aix 0.0.83** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-08 12:37 UTC** from commit <a href="https://github.com/addaix/aix/commit/4fd7d277ec4df031a18aa10494cb88fae7b6202c"><code>4fd7d27</code></a> on branch <code>master</code>, for **aix 0.0.84** (from <code>pyproject.toml</code>).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.83) is behind the latest release on PyPI (0.0.84): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.84) is behind the latest release on PyPI (0.0.85): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                                                                                                                                   |
 |---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
-| Commit              | <a href="https://github.com/addaix/aix/commit/9ca6e2f39d0f2398762a347a843a8658070fdf0e"><code>9ca6e2f39d0f2398762a347a843a8658070fdf0e</code></a> |
+| Commit              | <a href="https://github.com/addaix/aix/commit/4fd7d277ec4df031a18aa10494cb88fae7b6202c"><code>4fd7d277ec4df031a18aa10494cb88fae7b6202c</code></a> |
 | Branch              | <code>master</code>                                                                                                                               |
 | Tags at this commit | none                                                                                                                                              |
 | Working tree        | clean                                                                                                                                             |
@@ -8934,9 +8934,9 @@ The documentation and the package may be misaligned:
 |              |                                                                                            |
 |--------------|--------------------------------------------------------------------------------------------|
 | Repository   | <code>addaix/aix</code>                                                                    |
-| Run          | <a href="https://github.com/addaix/aix/actions/runs/47702297085">47702297085</a>           |
+| Run          | <a href="https://github.com/addaix/aix/actions/runs/48061142365">48061142365</a>           |
 | Ref          | <code>refs/heads/master</code>                                                             |
-| Event commit | <code>9ca6e2f39d0f2398762a347a843a8658070fdf0e</code> (in the history of the built commit) |
+| Event commit | <code>4fd7d277ec4df031a18aa10494cb88fae7b6202c</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -8961,13 +8961,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.84/">0.0.84</a>, newer than the documented version (0.0.83).
+Latest release: <a href="https://pypi.org/project/aix/0.0.85/">0.0.85</a>, newer than the documented version (0.0.84).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 9ca6e2f39d0f2398762a347a843a8658070fdf0e
+git checkout 4fd7d277ec4df031a18aa10494cb88fae7b6202c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
