@@ -9,6 +9,104 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.85] - 2026-12-08
+
+- Size the proc_pid_rusage buffer for the whole rusage_info_v2 struct ([#128](https://github.com/addaix/aix/pull/128))
+
+## [0.0.84] - 2026-12-06
+
+### Added
+
+- feat(chat): effort= on chat and complete for every route, renamed to LiteLLM's reasoning_effort ([#108](https://github.com/addaix/aix/pull/108)) ([#126](https://github.com/addaix/aix/pull/126))
+
+## [0.0.83] - 2026-12-06
+
+- describe_image: claude-cli/ models via claude_cli_agent + Read ([#125](https://github.com/addaix/aix/pull/125))
+
+## [0.0.82] - 2026-12-06
+
+- prompt_func: warn about fenced / {{double-brace}} placeholders passed as keywords ([#123](https://github.com/addaix/aix/pull/123))
+
+## [0.0.81] - 2026-12-06
+
+- python_tool: memory reaper reads the physical footprint ([#122](https://github.com/addaix/aix/pull/122))
+
+## [0.0.80] - 2026-12-06
+
+- claude-cli: effort= keyword ([#121](https://github.com/addaix/aix/pull/121))
+
+## [0.0.79] - 2026-12-05
+
+- claude_cli_agent: env= argument, the whole environment of claude and its MCP servers ([#118](https://github.com/addaix/aix/pull/118)) ([#120](https://github.com/addaix/aix/pull/120))
+
+## [0.0.78] - 2026-12-05
+
+- python_tool: a one-line note when the program printed nothing ([#116](https://github.com/addaix/aix/pull/116)) ([#119](https://github.com/addaix/aix/pull/119))
+
+## [0.0.77] - 2026-12-02
+
+- claude-cli: an agent run with only the tools you name, checked before the prompt is sent ([#117](https://github.com/addaix/aix/pull/117))
+
+## [0.0.76] - 2026-12-02
+
+- complete: send OpenAI tool calls with a reasoning effort through the Responses endpoint ([#115](https://github.com/addaix/aix/pull/115))
+
+## [0.0.75] - 2026-12-02
+
+- python_tool: mark the programs it runs as disposable for a memory guard ([#113](https://github.com/addaix/aix/pull/113))
+
+## [0.0.74] - 2026-12-02
+
+- python_tool: stop a program that eats memory, and whatever it started ([#112](https://github.com/addaix/aix/pull/112))
+
+## [0.0.73] - 2026-12-02
+
+- complete/chat: lower an output cap above the model's own limit to that limit, with a warning ([#111](https://github.com/addaix/aix/pull/111))
+
+## [0.0.72] - 2026-12-02
+
+- run_with_tools: a model calls plain Python functions until it answers; python_tool, a local interpreter ([#110](https://github.com/addaix/aix/pull/110))
+
+## [0.0.71] - 2026-12-01
+
+- prompt_func extra_fields: review fixes (hint per keyword, did-you-mean, a warning class, process-wide default, linear check) ([#109](https://github.com/addaix/aix/pull/109))
+
+## [0.0.70] - 2026-12-01
+
+- prompt_func: extra_fields= ignore|warn|raise for keywords that are not template fields ([#107](https://github.com/addaix/aix/pull/107))
+
+## [0.0.69] - 2026-11-24
+
+- Resolve the model alias before every credential preflight ([#105](https://github.com/addaix/aix/pull/105))
+
+## [0.0.68] - 2026-11-24
+
+- Logged stream: behave as an unstarted generator until the first chunk ([#103](https://github.com/addaix/aix/pull/103))
+
+## [0.0.67] - 2026-11-24
+
+- Call log: record a stream closed or dropped before its first chunk ([#101](https://github.com/addaix/aix/pull/101))
+
+## [0.0.66] - 2026-11-24
+
+- Legacy warnings and call-log records name the user's line; every model entry point is logged ([#99](https://github.com/addaix/aix/pull/99))
+
+## [0.0.65] - 2026-11-23
+
+- prompt_func: escaped {{braces}} survive formatting; keyword-named fields keep (**kwargs) ([#93](https://github.com/addaix/aix/pull/93)) ([#94](https://github.com/addaix/aix/pull/94))
+
+## [0.0.64] - 2026-11-23
+
+- claude-cli backend: refuse ignored args and non-text parts, drop ANTHROPIC_AUTH_TOKEN, private cwd, refuse flag-shaped models; offline prefixes no longer misroute keys ([#91](https://github.com/addaix/aix/pull/91)) ([#92](https://github.com/addaix/aix/pull/92))
+
+## [0.0.63] - 2026-11-23
+
+- Opt-in call log: resolved model, caller and outcome through one keyword seam (closes [#87](https://github.com/addaix/aix/pull/87)) ([#90](https://github.com/addaix/aix/pull/90))
+
+## [0.0.62] - 2026-11-23
+
+- Deprecate the legacy gen_ai chat backends and extras, removal in 0.1.0 (closes [#86](https://github.com/addaix/aix/pull/86)) ([#89](https://github.com/addaix/aix/pull/89))
+
 ## [0.0.61] - 2026-11-23
 
 - Derive __version__ from package metadata ([#84](https://github.com/addaix/aix/pull/84))
