@@ -16,11 +16,14 @@ aix.claude\_cli
 
    .. autosummary::
    
+      agent_message
       check_claude_cli
       claude_cli_agent
+      claude_cli_agent_command
       claude_cli_complete
       claude_cli_cost
       is_claude_cli_model
+      read_agent_stream
       refuse_unsupported
    
    .. rubric:: Classes
