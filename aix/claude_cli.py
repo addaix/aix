@@ -269,7 +269,8 @@ class AgentRun:
     (``{"name", "input"}``); ``num_turns`` and ``usage`` (token counts) are the
     prompt's; ``cost_usd`` is what the CLI estimates for the whole process at list
     price (notional on a subscription), the check's first message included; ``raw`` is
-    the final result event (empty when the run was stopped before one).
+    the final result event (empty when the run was stopped before one); ``session_id``
+    is the CLI's id for the run (the same in every event).
     """
 
     text: str = ""
@@ -281,6 +282,7 @@ class AgentRun:
     duration_s: float = 0.0
     permission_denials: tuple = ()
     raw: Mapping[str, Any] = field(default_factory=dict)
+    session_id: str = ""
 
 
 class AgentStopped(RuntimeError):
@@ -322,6 +324,8 @@ def _agent_argv(
     max_turns: int,
     max_budget_usd: Optional[float],
     effort: Optional[str] = None,
+    append_system: Optional[str] = None,
+    settings: Optional[str] = None,
 ) -> list[str]:
     argv = [
         "claude", "-p", "--model", name,
@@ -343,6 +347,10 @@ def _agent_argv(
     argv += _effort_args(effort)
     if system:
         argv += ["--system-prompt", system]
+    if append_system:
+        argv += ["--append-system-prompt", append_system]
+    if settings:
+        argv += ["--settings", settings]
     return argv
 
 
@@ -370,6 +378,178 @@ def _stop_reason(event: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+@dataclass
+class _Stream:
+    """What a run's stream-json events have said so far (shared by a live run and
+    :func:`read_agent_stream`)."""
+
+    on_tool_call: Optional[Callable[[dict], None]] = None
+    started: float = field(default_factory=time.monotonic)
+    tools: list = field(default_factory=list)
+    calls: list = field(default_factory=list)
+    cost: float = 0.0
+    session_id: str = ""
+
+    def take(self, event: Mapping[str, Any]) -> Optional[str]:
+        """Read one event; its kind: ``init`` (a tool list was reported), ``result``, or ``None``."""
+        self.session_id = str(event.get("session_id") or self.session_id)
+        kind = event.get("type")
+        if kind == "system" and event.get("subtype") == "init":
+            reported = event.get("tools")
+            if isinstance(reported, list):
+                self.tools[:] = [str(t) for t in reported]
+                return "init"
+        elif kind == "assistant":
+            for part in (event.get("message") or {}).get("content") or []:
+                if isinstance(part, dict) and part.get("type") == "tool_use":
+                    call = {"name": part.get("name"), "input": part.get("input")}
+                    self.calls.append(call)
+                    if self.on_tool_call is not None:
+                        self.on_tool_call(dict(call))
+        elif kind == "result":
+            self.cost = float(event.get("total_cost_usd") or self.cost)
+            return "result"
+        return None
+
+    def run(self, event: Optional[Mapping[str, Any]] = None, *, live: bool = True) -> AgentRun:
+        event = event or {}
+        duration = (
+            time.monotonic() - self.started
+            if live
+            else float(event.get("duration_ms") or 0) / 1000
+        )
+        return AgentRun(
+            text=str(event.get("result") or ""),
+            tools=tuple(self.tools),
+            tool_calls=tuple(self.calls),
+            num_turns=int(event.get("num_turns") or 0),
+            cost_usd=float(event.get("total_cost_usd") or self.cost),
+            usage=dict(event.get("usage") or {}),
+            duration_s=round(duration, 3),
+            permission_denials=tuple(event.get("permission_denials") or ()),
+            raw=dict(event),
+            session_id=self.session_id,
+        )
+
+
+def _cli_name(model: str) -> str:
+    """The CLI's model name in ``claude-cli/<name>``; a flag-shaped or empty one is refused."""
+    if not is_claude_cli_model(model):
+        raise ValueError(
+            f"Not a claude-cli/ model: {model!r} (e.g. 'claude-cli/sonnet')"
+        )
+    name = model[len(CLAUDE_CLI_PREFIX) :]
+    if not name or name.startswith("-") or any(c.isspace() for c in name):
+        raise ValueError(
+            f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')"
+        )
+    return name
+
+
+def _agent_env(env: Optional[Mapping[str, str]]) -> dict[str, str]:
+    """The environment of an agent run: ``env`` (default: this process's) without the API
+    credential variables, and with the signed-in account's connectors turned off."""
+    child_env = {
+        k: v
+        for k, v in (os.environ if env is None else env).items()
+        if k not in _API_CREDENTIAL_VARS
+    }
+    child_env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
+    return child_env
+
+
+def agent_message(text: str) -> str:
+    """One user message as a line of the CLI's ``stream-json`` input: what an agent run
+    reads on stdin, so a prompt starting with ``-`` is never read as a flag."""
+    message = {"type": "user", "message": {"role": "user", "content": text}}
+    return json.dumps(message) + "\n"
+
+
+def claude_cli_agent_command(
+    *,
+    model: str,
+    system: Optional[str] = None,
+    append_system: Optional[str] = None,
+    settings: Optional[str] = None,
+    mcp_config: Optional[str] = None,
+    builtin_tools: Iterable[str] = (),
+    allowed_tools: Iterable[str] = (),
+    max_turns: int = DFLT_AGENT_MAX_TURNS,
+    max_budget_usd: Optional[float] = None,
+    effort: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> tuple[list[str], dict[str, str]]:
+    """The ``argv`` and environment of an agent run, for a caller that starts the process
+    itself: detached, with stdin and stdout on files, in a folder of its choosing.
+
+    The same command :func:`claude_cli_agent` runs, with the same isolation flags; the
+    tool-list check, the limits on time and the cleanup are then the caller's. Feed the
+    prompt on stdin as :func:`agent_message` lines (``--input-format stream-json``),
+    read stdout with :func:`read_agent_stream`. ``mcp_config`` is the path of a file
+    holding ``{"mcpServers": {...}}``; ``allowed_tools`` are the permission rules as
+    given (nothing is derived). ``settings`` (a settings file's path, or its JSON) is
+    passed through ``--settings``, for permission rules and a sandbox kept outside the
+    call; ``append_system`` is added to the CLI's system prompt, where ``system``
+    replaces it. Run it in an empty folder: ``--setting-sources project`` loads the
+    settings and hooks of the folder it runs in.
+
+    >>> argv, env = claude_cli_agent_command(model="claude-cli/haiku", env={"PATH": "/bin"})
+    >>> argv[:4], env["ENABLE_CLAUDEAI_MCP_SERVERS"]
+    (['claude', '-p', '--model', 'haiku'], 'false')
+    """
+    name = _cli_name(model)
+    if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
+        raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
+    argv = _agent_argv(
+        name, system=system, mcp_config=mcp_config, builtin_tools=list(builtin_tools),
+        allowed_tools=allowed_tools, max_turns=int(max_turns),
+        max_budget_usd=max_budget_usd, effort=effort,
+        append_system=append_system, settings=settings,
+    )  # fmt: skip
+    return argv, _agent_env(env)
+
+
+def read_agent_stream(
+    lines: Iterable[str],
+    *,
+    on_tool_call: Optional[Callable[[dict], None]] = None,
+) -> AgentRun:
+    """What the ``stream-json`` output of an agent run says (a file a detached run wrote,
+    read while it runs or after): tool list, tool calls, session id and, once the run has
+    ended, its result. A stream with no result yet gives what happened so far (``raw``
+    empty); a result that is not a completed run raises :class:`AgentStopped`.
+    ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it is read.
+
+    >>> lines = [
+    ...     '{"type": "system", "subtype": "init", "session_id": "s1", "tools": ["Read"]}',
+    ...     '{"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}}',
+    ...     '{"type": "result", "result": "done", "num_turns": 2, "terminal_reason": "completed"}',
+    ... ]
+    >>> run = read_agent_stream(lines)
+    >>> run.text, run.session_id, [c["name"] for c in run.tool_calls]
+    ('done', 's1', ['Read'])
+    """
+    stream = _Stream(on_tool_call=on_tool_call)
+    last: Optional[dict] = None
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue  # a partial last line, or the CLI's own noise
+        if isinstance(event, dict) and stream.take(event) == "result":
+            last = event
+    if last is None:
+        return stream.run(live=False)
+    reason = _stop_reason(last)
+    if reason:
+        detail = last.get("result") or last.get("errors") or last.get("subtype")
+        raise AgentStopped(
+            f"the run stopped ({reason}): {str(detail)[:200]}",
+            reason=reason, run=stream.run(last, live=False),
+        )  # fmt: skip
+    return stream.run(last, live=False)
+
+
 def claude_cli_agent(
     prompt: str,
     *,
@@ -384,6 +564,10 @@ def claude_cli_agent(
     timeout: float = 600,
     env: Optional[Mapping[str, str]] = None,
     effort: Optional[str] = None,
+    append_system: Optional[str] = None,
+    settings: Optional[str] = None,
+    cwd: Optional[str] = None,
+    on_tool_call: Optional[Callable[[dict], None]] = None,
     popen: Optional[Callable[..., Any]] = None,
 ) -> AgentRun:
     """Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.
@@ -425,17 +609,19 @@ def claude_cli_agent(
     budget through ``--effort``; another value raises ``ValueError`` before any process
     starts.
 
+    ``append_system`` is added to the CLI's own system prompt (``system`` replaces it);
+    ``settings`` (a settings file's path, or its JSON) is passed through ``--settings``,
+    for permission rules and a sandbox kept outside the call. ``cwd`` is the folder the
+    run works in (default: an empty private one); ``--setting-sources project`` loads the
+    settings and hooks of that folder. ``on_tool_call`` is called with each tool call
+    (``{"name", "input"}``) as it arrives; an exception it raises stops the run.
+    ``session_id`` in the result is the CLI's id for the run. For a run that outlives
+    its starter, build the command with :func:`claude_cli_agent_command` and read its
+    output with :func:`read_agent_stream`.
+
     ``popen`` is the ``subprocess.Popen`` seam.
     """
-    if not is_claude_cli_model(model):
-        raise ValueError(
-            f"Not a claude-cli/ model: {model!r} (e.g. 'claude-cli/sonnet')"
-        )
-    name = model[len(CLAUDE_CLI_PREFIX) :]
-    if not name or name.startswith("-") or any(c.isspace() for c in name):
-        raise ValueError(
-            f"Not a claude-cli/ model name: {name!r} (e.g. 'haiku', 'opus')"
-        )
+    name = _cli_name(model)
     if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
         raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
     _effort_args(effort)  # fail before anything starts
@@ -448,32 +634,11 @@ def claude_cli_agent(
             if expected is not None
             else [f"mcp__{server}__*" for server in servers] + builtin_tools
         )
-    child_env = {
-        k: v
-        for k, v in (os.environ if env is None else env).items()
-        if k not in _API_CREDENTIAL_VARS
-    }
     # The signed-in account's connectors (mail, chat...) stay out of an agent run.
-    child_env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
-    started = time.monotonic()
-    deadline = started + timeout
-    seen_tools: list[str] = []
-    calls: list[dict] = []
-    cost = [0.0]
-
-    def so_far(event: Optional[Mapping[str, Any]] = None) -> AgentRun:
-        event = event or {}
-        return AgentRun(
-            text=str(event.get("result") or ""),
-            tools=tuple(seen_tools),
-            tool_calls=tuple(calls),
-            num_turns=int(event.get("num_turns") or 0),
-            cost_usd=float(event.get("total_cost_usd") or cost[0]),
-            usage=dict(event.get("usage") or {}),
-            duration_s=round(time.monotonic() - started, 3),
-            permission_denials=tuple(event.get("permission_denials") or ()),
-            raw=dict(event),
-        )
+    child_env = _agent_env(env)
+    stream = _Stream(on_tool_call=on_tool_call)
+    deadline = stream.started + timeout
+    seen_tools, calls, so_far = stream.tools, stream.calls, stream.run
 
     with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
         config_path = None
@@ -483,12 +648,15 @@ def claude_cli_agent(
                 json.dump({"mcpServers": servers}, f)
         # The working directory is an empty folder of its own, so that
         # ``--setting-sources project`` finds no settings, hooks or MCP config in it.
-        workdir = os.path.join(neutral, "cwd")
-        os.makedirs(workdir)
+        workdir = cwd
+        if workdir is None:
+            workdir = os.path.join(neutral, "cwd")
+            os.makedirs(workdir)
         argv = _agent_argv(
             name, system=system, mcp_config=config_path, builtin_tools=builtin_tools,
             allowed_tools=allowed_tools, max_turns=int(max_turns),
             max_budget_usd=max_budget_usd, effort=effort,
+            append_system=append_system, settings=settings,
         )  # fmt: skip
         if (
             env is not None
@@ -521,8 +689,7 @@ def claude_cli_agent(
                     return ""
 
             def send(text: str) -> None:
-                message = {"type": "user", "message": {"role": "user", "content": text}}
-                proc.stdin.write(json.dumps(message) + "\n")
+                proc.stdin.write(agent_message(text))
                 proc.stdin.flush()
 
             def until_result(*, prompt_sent: bool) -> dict:
@@ -546,34 +713,20 @@ def claude_cli_agent(
                         event = json.loads(line)
                     except ValueError:
                         continue
-                    kind = event.get("type")
-                    if kind == "system" and event.get("subtype") == "init":
-                        reported = event.get("tools")
-                        if isinstance(reported, list):
-                            listed = True
-                            seen_tools[:] = [str(t) for t in reported]
-                            if expected is not None and set(seen_tools) != expected:
-                                raise ToolListError(
-                                    f"{model}: the run has tools {sorted(seen_tools)}, expected "
-                                    f"{sorted(expected)}; "
-                                    + ("the prompt had been sent, the run was killed"
-                                       if prompt_sent else "the prompt was not sent"),
-                                    prompt_sent=prompt_sent, tools=tuple(seen_tools),
-                                )  # fmt: skip
-                    elif kind == "assistant":
-                        for part in (event.get("message") or {}).get("content") or []:
-                            if (
-                                isinstance(part, dict)
-                                and part.get("type") == "tool_use"
-                            ):
-                                calls.append(
-                                    {
-                                        "name": part.get("name"),
-                                        "input": part.get("input"),
-                                    }
-                                )
+                    if not isinstance(event, dict):
+                        continue
+                    kind = stream.take(event)
+                    if kind == "init":
+                        listed = True
+                        if expected is not None and set(seen_tools) != expected:
+                            raise ToolListError(
+                                f"{model}: the run has tools {sorted(seen_tools)}, expected "
+                                f"{sorted(expected)}; "
+                                + ("the prompt had been sent, the run was killed"
+                                   if prompt_sent else "the prompt was not sent"),
+                                prompt_sent=prompt_sent, tools=tuple(seen_tools),
+                            )  # fmt: skip
                     elif kind == "result":
-                        cost[0] = float(event.get("total_cost_usd") or cost[0])
                         if expected is not None and not listed:
                             raise ToolListError(
                                 f"{model}: the CLI reported no tool list, so the run's tools "
