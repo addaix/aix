@@ -288,8 +288,8 @@ class AgentRun:
 class AgentStopped(RuntimeError):
     """The run ended without completing: a limit, a CLI error, a lost process.
 
-    ``reason`` says which (``timeout``, ``max_turns``, ``budget_exhausted``, the CLI's
-    own word otherwise); ``run`` is what had happened by then, tool calls included, so
+    ``reason`` says which (``timeout``, ``max_turns``, ``budget_exhausted``, ``callback``
+    when ``on_tool_call`` raised, the CLI's own word otherwise); ``run`` is what had happened by then, tool calls included, so
     a caller can tell what the agent already did.
     """
 
@@ -408,9 +408,12 @@ class _Stream:
                     if self.on_tool_call is not None:
                         try:
                             self.on_tool_call(dict(call))
+                        except AgentStopped:
+                            raise
                         except Exception as error:
                             raise AgentStopped(
-                                f"on_tool_call raised {error!r}; the run was stopped",
+                                f"on_tool_call raised {error!r}"
+                                + ("; the run was stopped" if self.live else ""),
                                 reason="callback", run=self.run(),
                             ) from error  # fmt: skip
         elif kind == "result":
@@ -546,7 +549,8 @@ def read_agent_stream(
     >>> run.text, run.session_id, [c["name"] for c in run.tool_calls]
     ('done', 's1', ['Read'])
     """
-    if int(messages) < 1:
+    messages = int(messages)
+    if messages < 1:
         raise ValueError(f"messages must be at least 1, not {messages!r}")
     stream = _Stream(on_tool_call=on_tool_call, live=False)
     last: Optional[dict] = None
@@ -560,7 +564,7 @@ def read_agent_stream(
             continue
         if stream.take(event) == "result":
             results += 1
-            if results >= messages:
+            if results >= messages or _stop_reason(event):  # the end, or a stop before it
                 last = event
                 break
             stream.calls.clear()  # an earlier message's calls: not this run's answer
@@ -643,8 +647,9 @@ def claude_cli_agent(
     they say**: a settings file, or the ``.claude/settings.json`` of ``cwd`` (loaded by
     ``--setting-sources project``, with its ``CLAUDE.md``), can add hooks that run
     commands, an ``env`` block (API keys included), an ``apiKeyHelper``, and permission
-    rules wider than ``allowed_tools``. What holds whatever they say: the ``--tools`` list,
-    no connector of the signed-in account, and the ``expect_tools`` check.
+    rules wider than ``allowed_tools``, and their hooks see the prompt. What holds whatever
+    they say: the ``--tools`` list of built-in tools, and the ``expect_tools`` check, which
+    catches any tool added, MCP servers and connectors included.
 
     ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it arrives,
     on the calling thread (not during a checked run's first message). An exception it

@@ -522,3 +522,22 @@ def test_a_stream_of_two_messages_has_ended_only_at_the_second_result():
     done = claude_cli.read_agent_stream([*lines, json.dumps(call), json.dumps(final)], messages=2)
     assert done.text == "done" and len(done.tool_calls) == 1
     assert claude_cli.read_agent_stream(lines).text == "READY"  # one message: the first result ends it
+
+
+def test_a_stream_stopped_at_an_earlier_message_has_ended():
+    init = {"type": "system", "subtype": "init", "tools": ["Read"]}
+    stopped = {"type": "result", "result": "", "is_error": True, "terminal_reason": "budget_exhausted"}
+    with pytest.raises(claude_cli.AgentStopped) as caught:
+        claude_cli.read_agent_stream([json.dumps(init), json.dumps(stopped)], messages="2")
+    assert caught.value.reason == "budget_exhausted"
+
+
+def test_a_reader_callback_error_says_nothing_of_stopping_a_process():
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}}
+
+    def boom(_):
+        raise ValueError("no")
+
+    with pytest.raises(claude_cli.AgentStopped, match=r"raised ValueError\('no'\)$") as caught:
+        claude_cli.read_agent_stream([json.dumps(call)], on_tool_call=boom)
+    assert caught.value.reason == "callback"
