@@ -384,6 +384,7 @@ class _Stream:
     :func:`read_agent_stream`)."""
 
     on_tool_call: Optional[Callable[[dict], None]] = None
+    live: bool = True
     started: float = field(default_factory=time.monotonic)
     tools: list = field(default_factory=list)
     calls: list = field(default_factory=list)
@@ -405,17 +406,23 @@ class _Stream:
                     call = {"name": part.get("name"), "input": part.get("input")}
                     self.calls.append(call)
                     if self.on_tool_call is not None:
-                        self.on_tool_call(dict(call))
+                        try:
+                            self.on_tool_call(dict(call))
+                        except Exception as error:
+                            raise AgentStopped(
+                                f"on_tool_call raised {error!r}; the run was stopped",
+                                reason="callback", run=self.run(),
+                            ) from error  # fmt: skip
         elif kind == "result":
             self.cost = float(event.get("total_cost_usd") or self.cost)
             return "result"
         return None
 
-    def run(self, event: Optional[Mapping[str, Any]] = None, *, live: bool = True) -> AgentRun:
+    def run(self, event: Optional[Mapping[str, Any]] = None) -> AgentRun:
         event = event or {}
         duration = (
             time.monotonic() - self.started
-            if live
+            if self.live
             else float(event.get("duration_ms") or 0) / 1000
         )
         return AgentRun(
@@ -473,7 +480,7 @@ def claude_cli_agent_command(
     settings: Optional[str] = None,
     mcp_config: Optional[str] = None,
     builtin_tools: Iterable[str] = (),
-    allowed_tools: Iterable[str] = (),
+    allowed_tools: Optional[Iterable[str]] = None,
     max_turns: int = DFLT_AGENT_MAX_TURNS,
     max_budget_usd: Optional[float] = None,
     effort: Optional[str] = None,
@@ -486,32 +493,39 @@ def claude_cli_agent_command(
     tool-list check, the limits on time and the cleanup are then the caller's. Feed the
     prompt on stdin as :func:`agent_message` lines (``--input-format stream-json``),
     read stdout with :func:`read_agent_stream`. ``mcp_config`` is the path of a file
-    holding ``{"mcpServers": {...}}``; ``allowed_tools`` are the permission rules as
-    given (nothing is derived). ``settings`` (a settings file's path, or its JSON) is
+    holding ``{"mcpServers": {...}}``; ``allowed_tools`` are the permission rules
+    (default: the ``builtin_tools``; list the servers' tools, e.g. ``mcp__notes__*``, or
+    every call to them is denied without a word). ``settings`` (a settings file's path, or its JSON) is
     passed through ``--settings``, for permission rules and a sandbox kept outside the
     call; ``append_system`` is added to the CLI's system prompt, where ``system``
     replaces it. Run it in an empty folder: ``--setting-sources project`` loads the
-    settings and hooks of the folder it runs in.
+    settings, hooks and ``CLAUDE.md`` of the folder it runs in. ``settings`` and the folder
+    lift the isolation as far as they say (see :func:`claude_cli_agent`). With ``env``
+    given, ``claude`` is looked up on this process's ``PATH``, as the agent run does.
 
     >>> argv, env = claude_cli_agent_command(model="claude-cli/haiku", env={"PATH": "/bin"})
-    >>> argv[:4], env["ENABLE_CLAUDEAI_MCP_SERVERS"]
-    (['claude', '-p', '--model', 'haiku'], 'false')
+    >>> os.path.basename(argv[0]), argv[1:4], env["ENABLE_CLAUDEAI_MCP_SERVERS"]
+    ('claude', ['-p', '--model', 'haiku'], 'false')
     """
     name = _cli_name(model)
     if int(max_turns) < 1:  # the CLI reads 0 as "no limit"
         raise ValueError(f"max_turns must be at least 1, not {max_turns!r}")
+    builtin_tools = list(builtin_tools)
     argv = _agent_argv(
-        name, system=system, mcp_config=mcp_config, builtin_tools=list(builtin_tools),
-        allowed_tools=allowed_tools, max_turns=int(max_turns),
-        max_budget_usd=max_budget_usd, effort=effort,
+        name, system=system, mcp_config=mcp_config, builtin_tools=builtin_tools,
+        allowed_tools=builtin_tools if allowed_tools is None else allowed_tools,
+        max_turns=int(max_turns), max_budget_usd=max_budget_usd, effort=effort,
         append_system=append_system, settings=settings,
     )  # fmt: skip
+    if env is not None:  # Popen finds argv[0] on the PATH of *env*, not of this process
+        argv[0] = shutil.which("claude") or argv[0]
     return argv, _agent_env(env)
 
 
 def read_agent_stream(
     lines: Iterable[str],
     *,
+    messages: int = 1,
     on_tool_call: Optional[Callable[[dict], None]] = None,
 ) -> AgentRun:
     """What the ``stream-json`` output of an agent run says (a file a detached run wrote,
@@ -519,6 +533,9 @@ def read_agent_stream(
     ended, its result. A stream with no result yet gives what happened so far (``raw``
     empty); a result that is not a completed run raises :class:`AgentStopped`.
     ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it is read.
+    ``messages`` is how many user messages the run was fed: the CLI ends each with a result,
+    so the run has ended at the ``messages``-th; the tool calls reported are those of the
+    last message, as in a checked run.
 
     >>> lines = [
     ...     '{"type": "system", "subtype": "init", "session_id": "s1", "tools": ["Read"]}',
@@ -529,25 +546,34 @@ def read_agent_stream(
     >>> run.text, run.session_id, [c["name"] for c in run.tool_calls]
     ('done', 's1', ['Read'])
     """
-    stream = _Stream(on_tool_call=on_tool_call)
+    if int(messages) < 1:
+        raise ValueError(f"messages must be at least 1, not {messages!r}")
+    stream = _Stream(on_tool_call=on_tool_call, live=False)
     last: Optional[dict] = None
+    results = 0
     for line in lines:
         try:
             event = json.loads(line)
         except ValueError:
             continue  # a partial last line, or the CLI's own noise
-        if isinstance(event, dict) and stream.take(event) == "result":
-            last = event
+        if not isinstance(event, dict):
+            continue
+        if stream.take(event) == "result":
+            results += 1
+            if results >= messages:
+                last = event
+                break
+            stream.calls.clear()  # an earlier message's calls: not this run's answer
     if last is None:
-        return stream.run(live=False)
+        return stream.run()
     reason = _stop_reason(last)
     if reason:
         detail = last.get("result") or last.get("errors") or last.get("subtype")
         raise AgentStopped(
             f"the run stopped ({reason}): {str(detail)[:200]}",
-            reason=reason, run=stream.run(last, live=False),
+            reason=reason, run=stream.run(last),
         )  # fmt: skip
-    return stream.run(last, live=False)
+    return stream.run(last)
 
 
 def claude_cli_agent(
@@ -577,7 +603,8 @@ def claude_cli_agent(
     and the ``builtin_tools`` you list (none by default: no shell, no file access, no
     web). It runs in a fresh private folder, and nothing else is loaded: no user
     settings, hooks, plugins, slash commands or MCP servers configured elsewhere, and
-    no connector of the signed-in account. ``allowed_tools`` are the permission rules
+    no connector of the signed-in account (``settings`` and ``cwd``, below, can lift
+    part of this). ``allowed_tools`` are the permission rules
     (default: ``expect_tools`` when given, else every tool of each server and each
     built-in tool listed); a call outside them is denied, never asked about, and
     reported in ``permission_denials``.
@@ -609,12 +636,20 @@ def claude_cli_agent(
     budget through ``--effort``; another value raises ``ValueError`` before any process
     starts.
 
-    ``append_system`` is added to the CLI's own system prompt (``system`` replaces it);
+    ``append_system`` is added to the CLI's own system prompt (``system`` replaces it).
     ``settings`` (a settings file's path, or its JSON) is passed through ``--settings``,
-    for permission rules and a sandbox kept outside the call. ``cwd`` is the folder the
-    run works in (default: an empty private one); ``--setting-sources project`` loads the
-    settings and hooks of that folder. ``on_tool_call`` is called with each tool call
-    (``{"name", "input"}``) as it arrives; an exception it raises stops the run.
+    for permission rules and a sandbox kept outside the call, and ``cwd`` is the folder
+    the run works in (default: an empty private one). **Both lift the isolation as far as
+    they say**: a settings file, or the ``.claude/settings.json`` of ``cwd`` (loaded by
+    ``--setting-sources project``, with its ``CLAUDE.md``), can add hooks that run
+    commands, an ``env`` block (API keys included), an ``apiKeyHelper``, and permission
+    rules wider than ``allowed_tools``. What holds whatever they say: the ``--tools`` list,
+    no connector of the signed-in account, and the ``expect_tools`` check.
+
+    ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it arrives,
+    on the calling thread (not during a checked run's first message). An exception it
+    raises stops the run with :class:`AgentStopped` (reason ``callback``); the time it
+    takes is not bounded by ``timeout``.
     ``session_id`` in the result is the CLI's id for the run. For a run that outlives
     its starter, build the command with :func:`claude_cli_agent_command` and read its
     output with :func:`read_agent_stream`.
@@ -646,7 +681,7 @@ def claude_cli_agent(
             config_path = os.path.join(neutral, "mcp.json")
             with open(config_path, "w", encoding="utf-8") as f:
                 json.dump({"mcpServers": servers}, f)
-        # The working directory is an empty folder of its own, so that
+        # By default the working directory is an empty folder of its own, so that
         # ``--setting-sources project`` finds no settings, hooks or MCP config in it.
         workdir = cwd
         if workdir is None:
@@ -753,9 +788,11 @@ def claude_cli_agent(
 
             try:
                 if expected is not None:
+                    stream.on_tool_call = None  # the check's calls are not the run's
                     send(HANDSHAKE_PROMPT)
                     completed(until_result(prompt_sent=False), "the tool-list check")
                     calls.clear()
+                    stream.on_tool_call = on_tool_call
                 send(prompt)
                 data = completed(until_result(prompt_sent=True), "the run")
             except BaseException:
