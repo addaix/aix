@@ -42,6 +42,7 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [0.0.78] - 2026-12-05
 
 - python_tool: a one-line note when the program printed nothing ([#116](https://github.com/addaix/aix/pull/116)) ([#119](https://github.com/addaix/aix/pull/119))
+- Update project URLs after the move to the addaix organization ([#70](https://github.com/addaix/aix/pull/70))
 
 ## [0.0.77] - 2026-12-02
 
