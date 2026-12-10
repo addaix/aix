@@ -416,3 +416,128 @@ def test_an_agent_run_takes_effort_and_validates_it_first(monkeypatch):
     with pytest.raises(ValueError, match="effort must be one of"):
         run("go")
     assert not made  # no process was started
+
+
+# ------------------------------------------------- options for a detached, observable run (#129)
+
+
+def test_an_agent_run_passes_settings_an_appended_prompt_and_reports_progress(monkeypatch, tmp_path):
+    seen = []
+    made, run = _agent(
+        monkeypatch, inits=[TOOLS], settings="/etc/policy.json", append_system="Cite sources.",
+        cwd=str(tmp_path), on_tool_call=seen.append,
+        replies=[{"text": "done", "calls": ["mcp__notes__search"], "over": {"session_id": "s-42"}}],
+    )
+    result = run("-starts like a flag")
+    argv = made[0].argv
+    assert argv[argv.index("--settings") + 1] == "/etc/policy.json"
+    assert argv[argv.index("--append-system-prompt") + 1] == "Cite sources."
+    assert "--system-prompt" not in argv and "-starts like a flag" not in argv
+    assert made[0].sent == ["-starts like a flag"]  # on stdin, never a flag
+    assert made[0].kw["cwd"] == str(tmp_path)
+    assert seen == [{"name": "mcp__notes__search", "input": {"q": "x"}}]
+    assert result.session_id == "s-42"
+
+
+def test_a_progress_callback_that_raises_stops_the_run(monkeypatch):
+    def boom(call):
+        raise RuntimeError("stop here")
+
+    made, run = _agent(monkeypatch, inits=[TOOLS], on_tool_call=boom,
+                       replies=[{"text": "done", "calls": ["mcp__notes__search"]}])
+    with pytest.raises(claude_cli.AgentStopped) as caught:
+        run("go")
+    assert caught.value.reason == "callback" and isinstance(caught.value.__cause__, RuntimeError)
+    assert [c["name"] for c in caught.value.run.tool_calls] == ["mcp__notes__search"]
+    assert made[0].closed  # killed
+
+
+def test_a_checked_run_reports_only_the_prompts_tool_calls_to_the_callback(monkeypatch):
+    seen = []
+    made, run = _agent(
+        monkeypatch, inits=[TOOLS, TOOLS], expect_tools=TOOLS, on_tool_call=seen.append,
+        replies=[{"text": "READY", "calls": ["mcp__notes__save"]}, {"text": "done", "calls": ["mcp__notes__search"]}],
+    )
+    result = run("go")
+    assert [c["name"] for c in seen] == [c["name"] for c in result.tool_calls] == ["mcp__notes__search"]
+
+
+def test_a_detached_run_is_built_then_read_from_its_files(tmp_path):
+    argv, env = claude_cli.claude_cli_agent_command(
+        model="claude-cli/haiku", settings="s.json", append_system="More.", mcp_config="m.json",
+        allowed_tools=["mcp__notes__*"], max_turns=3, env={"PATH": "/bin", "ANTHROPIC_API_KEY": "sk-x"},
+    )
+    assert os.path.basename(argv[0]) == "claude" and argv[1:4] == ["-p", "--model", "haiku"]
+    assert argv[argv.index("--settings") + 1] == "s.json" and argv[argv.index("--mcp-config") + 1] == "m.json"
+    assert argv[argv.index("--max-turns") + 1] == "3" and "--input-format" in argv
+    assert env == {"PATH": "/bin", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
+    assert json.loads(claude_cli.agent_message("-x"))["message"]["content"] == "-x"
+
+    out = tmp_path / "out.jsonl"
+    events = [
+        {"type": "system", "subtype": "init", "session_id": "s1", "tools": ["Read"]},
+        {"type": "assistant", "session_id": "s1",
+         "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"p": 1}}]}},
+    ]
+    out.write_text("".join(json.dumps(e) + "\n" for e in events) + '{"type": "res')  # still writing
+    seen = []
+    with open(out, encoding="utf-8") as f:
+        so_far = claude_cli.read_agent_stream(f, on_tool_call=seen.append)
+    assert so_far.raw == {} and so_far.session_id == "s1" and so_far.tools == ("Read",)
+    assert seen == [{"name": "Read", "input": {"p": 1}}]
+    done = {"type": "result", "result": "ok", "num_turns": 2, "duration_ms": 1500,
+            "total_cost_usd": 0.02, "terminal_reason": "completed", "session_id": "s1"}
+    out.write_text("".join(json.dumps(e) + "\n" for e in [*events, done]))
+    with open(out, encoding="utf-8") as f:
+        run = claude_cli.read_agent_stream(f)
+    assert (run.text, run.num_turns, run.duration_s, run.cost_usd) == ("ok", 2, 1.5, 0.02)
+    stopped = {**done, "terminal_reason": "max_turns", "is_error": True}
+    with pytest.raises(claude_cli.AgentStopped) as caught:
+        claude_cli.read_agent_stream([json.dumps(e) for e in [*events, stopped]])
+    assert caught.value.reason == "max_turns" and caught.value.run.tool_calls[0]["name"] == "Read"
+
+
+@pytest.mark.parametrize("kw, match", [({"model": "haiku"}, "Not a claude-cli"), ({"model": "claude-cli/-x"}, "model name"),
+                                       ({"model": "claude-cli/haiku", "max_turns": 0}, "at least 1")])
+def test_a_detached_command_refuses_what_a_run_refuses(kw, match):
+    with pytest.raises(ValueError, match=match):
+        claude_cli.claude_cli_agent_command(**kw)
+
+
+def test_a_detached_command_allows_its_builtin_tools_by_default():
+    argv, _ = claude_cli.claude_cli_agent_command(model="claude-cli/haiku", builtin_tools=["Read"])
+    assert argv[argv.index("--allowedTools") + 1] == "Read"
+    argv, _ = claude_cli.claude_cli_agent_command(model="claude-cli/haiku", builtin_tools=["Read"], allowed_tools=[])
+    assert "--allowedTools" not in argv  # as given
+
+
+def test_a_stream_of_two_messages_has_ended_only_at_the_second_result():
+    init = {"type": "system", "subtype": "init", "session_id": "s1", "tools": ["Read"]}
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}}
+    first = {"type": "result", "result": "READY", "num_turns": 1, "terminal_reason": "completed"}
+    lines = [json.dumps(e) for e in (init, call, first, init)]
+    so_far = claude_cli.read_agent_stream(lines, messages=2)
+    assert so_far.raw == {} and so_far.tool_calls == ()  # the first message's call is not this run's
+    final = {"type": "result", "result": "done", "num_turns": 2, "terminal_reason": "completed"}
+    done = claude_cli.read_agent_stream([*lines, json.dumps(call), json.dumps(final)], messages=2)
+    assert done.text == "done" and len(done.tool_calls) == 1
+    assert claude_cli.read_agent_stream(lines).text == "READY"  # one message: the first result ends it
+
+
+def test_a_stream_stopped_at_an_earlier_message_has_ended():
+    init = {"type": "system", "subtype": "init", "tools": ["Read"]}
+    stopped = {"type": "result", "result": "", "is_error": True, "terminal_reason": "budget_exhausted"}
+    with pytest.raises(claude_cli.AgentStopped) as caught:
+        claude_cli.read_agent_stream([json.dumps(init), json.dumps(stopped)], messages="2")
+    assert caught.value.reason == "budget_exhausted"
+
+
+def test_a_reader_callback_error_says_nothing_of_stopping_a_process():
+    call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {}}]}}
+
+    def boom(_):
+        raise ValueError("no")
+
+    with pytest.raises(claude_cli.AgentStopped, match=r"raised ValueError\('no'\)$") as caught:
+        claude_cli.read_agent_stream([json.dumps(call)], on_tool_call=boom)
+    assert caught.value.reason == "callback"
