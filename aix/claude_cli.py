@@ -538,7 +538,8 @@ def read_agent_stream(
     ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it is read.
     ``messages`` is how many user messages the run was fed: the CLI ends each with a result,
     so the run has ended at the ``messages``-th; the tool calls reported are those of the
-    last message, as in a checked run.
+    last message, as in a checked run. A stop at an earlier message ends the read too (the
+    process, fed every message at once, may still be running the next one).
 
     >>> lines = [
     ...     '{"type": "system", "subtype": "init", "session_id": "s1", "tools": ["Read"]}',
@@ -564,7 +565,8 @@ def read_agent_stream(
             continue
         if stream.take(event) == "result":
             results += 1
-            if results >= messages or _stop_reason(event):  # the end, or a stop before it
+            # the end, or a stop at an earlier message (the process may still be running)
+            if results >= messages or _stop_reason(event):
                 last = event
                 break
             stream.calls.clear()  # an earlier message's calls: not this run's answer
@@ -653,8 +655,9 @@ def claude_cli_agent(
 
     ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it arrives,
     on the calling thread (not during a checked run's first message). An exception it
-    raises stops the run with :class:`AgentStopped` (reason ``callback``); the time it
-    takes is not bounded by ``timeout``.
+    raises stops the run with :class:`AgentStopped` (reason ``callback``; an
+    :class:`AgentStopped` it raises passes through unchanged); the time it takes is not
+    bounded by ``timeout``.
     ``session_id`` in the result is the CLI's id for the run. For a run that outlives
     its starter, build the command with :func:`claude_cli_agent_command` and read its
     output with :func:`read_agent_stream`.
