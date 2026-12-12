@@ -9,6 +9,14 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.87] - 2026-12-10
+
+- claude_cli_agent: options for a detached, observable run ([#129](https://github.com/addaix/aix/pull/129)) ([#131](https://github.com/addaix/aix/pull/131))
+
+## [0.0.86] - 2026-12-10
+
+- CHANGELOG: fill 0.0.62 to 0.0.85 from the tags ([#130](https://github.com/addaix/aix/pull/130)) ([#132](https://github.com/addaix/aix/pull/132))
+
 ## [0.0.85] - 2026-12-08
 
 - Size the proc_pid_rusage buffer for the whole rusage_info_v2 struct ([#128](https://github.com/addaix/aix/pull/128))
