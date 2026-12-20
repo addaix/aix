@@ -13,11 +13,13 @@ The CLI exposes no sampling controls, so ``temperature``, ``max_tokens``, ``seed
 cost the CLI reports is on ``Completion.raw["total_cost_usd"]`` (see
 :func:`claude_cli_cost`).
 
-Notes: ``ANTHROPIC_API_KEY`` and ``ANTHROPIC_AUTH_TOKEN`` are removed from the child
-environment (the CLI would otherwise bill them, not the subscription); ``--bare`` is never used, since it skips
-the keychain read that finds the subscription login; the call runs in a fresh private
-temporary folder with
-no tools, MCP servers, slash commands or session persistence.
+Notes: the child environment is :func:`plan_env`: without ``ANTHROPIC_API_KEY`` and
+``ANTHROPIC_AUTH_TOKEN`` (the CLI would otherwise bill them, not the subscription) and
+without the variables that route a call elsewhere (``ANTHROPIC_BASE_URL``, the Bedrock,
+Vertex and Foundry switches and their URLs); ``--bare`` is never used, since it skips the
+keychain read that finds the subscription login. A caller that must stay on the plan can
+check the login first with :func:`claude_cli_login`. The call runs in a fresh private
+temporary folder with no tools, MCP servers, slash commands or session persistence.
 
 A run that needs tools is :func:`claude_cli_agent`: the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
@@ -52,6 +54,82 @@ CLAUDE_CLI_INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/setup"
 
 #: Environment variables removed from the ``claude`` child: either one would bill the API.
 _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
+
+#: Environment variables removed from the ``claude`` child: each sends the call somewhere
+#: other than the signed-in plan (another endpoint, or a cloud provider's Claude).
+ROUTING_VARS = frozenset(
+    {
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_BEDROCK_BASE_URL",
+        "ANTHROPIC_VERTEX_BASE_URL",
+        "ANTHROPIC_FOUNDRY_BASE_URL",
+        "ANTHROPIC_FOUNDRY_RESOURCE",
+        "ANTHROPIC_FOUNDRY_API_KEY",
+        "AWS_BEARER_TOKEN_BEDROCK",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY",
+        "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
+        "CLAUDE_CODE_SKIP_VERTEX_AUTH",
+        "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
+    }
+)
+
+#: Every variable :func:`plan_env` removes.
+OFF_PLAN_VARS = _API_CREDENTIAL_VARS | ROUTING_VARS
+
+
+def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
+    """``env`` (default: this process's environment) without :data:`OFF_PLAN_VARS`: the
+    environment in which ``claude`` bills the signed-in plan, not an API key or another
+    endpoint.
+
+    >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
+    {'PATH': '/bin'}
+    """
+    return {
+        k: v
+        for k, v in (os.environ if env is None else env).items()
+        if k not in OFF_PLAN_VARS
+    }
+
+
+def claude_cli_login(
+    *,
+    claude: str = "claude",
+    runner: Optional[Callable[..., Any]] = None,
+    env: Optional[Mapping[str, str]] = None,
+    timeout: float = 60,
+) -> dict:
+    """The login ``claude`` uses in :func:`plan_env`: ``{"method": "claude.ai", "plan": ...}``.
+
+    Runs ``claude auth status --json``; raises ``RuntimeError`` unless it reports a
+    signed-in claude.ai login (a console API login, or none, is refused), so a caller that
+    must stay on the plan can check before its first call. Never returns the login itself.
+    ``runner`` is the ``subprocess.run`` seam.
+    """
+    proc = (runner or subprocess.run)(
+        [claude, "auth", "status", "--json"],
+        capture_output=True,
+        text=True,
+        env=plan_env(env),
+        timeout=timeout,
+    )
+    try:
+        status = json.loads(proc.stdout or "{}")
+    except ValueError:
+        status = {}
+    if not isinstance(status, dict):
+        status = {}
+    if status.get("loggedIn") is not True or status.get("authMethod") != "claude.ai":
+        raise RuntimeError(
+            "claude is not signed in to a claude.ai plan "
+            f"(logged in: {status.get('loggedIn')!r}, method: {status.get('authMethod')!r}); "
+            "run `claude auth login`"
+        )
+    plan = status.get("subscriptionType")
+    return {"method": "claude.ai", "plan": plan if isinstance(plan, str) else None}
+
 
 #: ``chat``/``complete`` arguments the CLI cannot honour: refused, not dropped.
 UNSUPPORTED_PARAMS = (
@@ -182,8 +260,8 @@ def claude_cli_complete(
     ]  # fmt: skip
     if system:
         argv += ["--system-prompt", system]
-    # Both credentials would make the CLI bill the API rather than the subscription.
-    env = {k: v for k, v in os.environ.items() if k not in _API_CREDENTIAL_VARS}
+    # A credential would bill the API, a routing variable send the call elsewhere.
+    env = plan_env()
     # A fresh private folder, not the shared temp dir: with --setting-sources project,
     # a .claude/settings.json someone planted there would be loaded (#91).
     with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
@@ -457,13 +535,9 @@ def _cli_name(model: str) -> str:
 
 
 def _agent_env(env: Optional[Mapping[str, str]]) -> dict[str, str]:
-    """The environment of an agent run: ``env`` (default: this process's) without the API
-    credential variables, and with the signed-in account's connectors turned off."""
-    child_env = {
-        k: v
-        for k, v in (os.environ if env is None else env).items()
-        if k not in _API_CREDENTIAL_VARS
-    }
+    """The environment of an agent run: :func:`plan_env` of ``env`` (default: this
+    process's), with the signed-in account's connectors turned off."""
+    child_env = plan_env(env)
     child_env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"
     return child_env
 
