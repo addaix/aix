@@ -136,9 +136,12 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
     key or route the call elsewhere (:func:`is_off_plan_var`): the environment in which
     ``claude`` bills the signed-in plan.
 
-    A routing ``env`` block in a settings file is not covered: :func:`claude_cli_complete`
-    reads only a fresh private folder's (empty) project settings; an agent run reads the
-    settings you pass it. Names are compared in upper case, as Windows reads them.
+    Not covered: a routing ``env`` block in a settings file (:func:`claude_cli_complete`
+    reads only a fresh private folder's, empty, project settings; an agent run reads the
+    settings you pass it), and an active ``ant`` profile under ``~/.config/anthropic/``,
+    which the CLI reads with no variable set (dropping ``ANTHROPIC_CONFIG_DIR`` does not
+    stop that). :func:`claude_cli_login` is the check for those. Names are compared in
+    upper case, as Windows reads them.
 
     >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
     {'PATH': '/bin'}
@@ -171,7 +174,8 @@ def claude_cli_login(
     login the call itself would use (it fails safe). It raises ``RuntimeError`` unless it reports a
     signed-in plan login (:data:`PLAN_AUTH_METHODS`) to Anthropic itself (``apiProvider``
     ``firstParty`` when it says), so a caller that must stay on the plan can check before
-    its first call. A console API login, a cloud provider, no login, a missing ``claude``
+    its first call (a plan token is reported as present, not checked as valid). A
+    console API login, a cloud provider, no login, a missing ``claude``
     or one that does not answer within ``timeout`` are all refused. ``plan`` is the
     subscription type when the CLI says it (not for a plan token), else ``None``. Never
     returns the login itself. ``runner`` is the ``subprocess.run`` seam.
