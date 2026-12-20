@@ -541,3 +541,131 @@ def test_a_reader_callback_error_says_nothing_of_stopping_a_process():
     with pytest.raises(claude_cli.AgentStopped, match=r"raised ValueError\('no'\)$") as caught:
         claude_cli.read_agent_stream([json.dumps(call)], on_tool_call=boom)
     assert caught.value.reason == "callback"
+
+
+# aix#134: a routing variable must not move a plan call off the plan
+
+
+ROUTING = {
+    **{name: "1" for name in claude_cli.OFF_PLAN_VARS},
+    "CLAUDE_CODE_USE_SOME_NEW_CLOUD": "1",  # a provider added later: by pattern
+    "ANTHROPIC_NEWCLOUD_BASE_URL": "https://x.example",
+    "ANTHROPIC_NEWCLOUD_API_KEY": "k",
+}
+
+
+def test_routing_variables_never_reach_the_chat_child(fake_cli, monkeypatch):
+    for k, v in ROUTING.items():
+        monkeypatch.setenv(k, v)
+    aix.chat("hi", model="claude-cli/haiku")
+    _, kw = fake_cli[0]
+    assert not set(ROUTING) & set(kw["env"])
+    assert "PATH" in kw["env"]  # the rest of the environment is kept
+
+
+@pytest.mark.parametrize("name", sorted(claude_cli.PLAN_SAFE_VARS))
+def test_each_feature_toggle_the_pattern_matches_is_kept(name):
+    assert claude_cli.plan_env({name: "1"}) == {name: "1"}
+
+
+@pytest.mark.parametrize(
+    "name", ["anthropic_api_key", "Anthropic_Base_Url", "claude_code_use_bedrock"]
+)
+def test_a_name_in_another_case_is_dropped_too(name):
+    """Windows reads environment names in any case."""
+    assert claude_cli.plan_env({name: "x", "PATH": "/bin"}) == {"PATH": "/bin"}
+
+
+def test_claude_cli_login_accepts_a_plan_from_a_cli_that_does_not_say_the_provider():
+    from aix.claude_cli import claude_cli_login
+
+    _, run = _status('{"loggedIn": true, "authMethod": "claude.ai"}')
+    assert claude_cli_login(runner=run)["method"] == "claude.ai"
+
+
+def test_the_plan_token_and_harmless_switches_are_kept():
+    from aix.claude_cli import plan_env
+
+    keep = {
+        "CLAUDE_CODE_OAUTH_TOKEN": "t",
+        "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1",
+        "PATH": "/bin",
+    }
+    assert plan_env(keep) == keep
+
+
+def test_routing_variables_never_reach_an_agent_run():
+    from aix.claude_cli import _agent_env
+
+    env = _agent_env({**ROUTING, "PATH": "/bin"})
+    assert env == {"PATH": "/bin", "ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
+
+
+def _status(stdout):
+    import subprocess
+
+    calls = []
+
+    def run(argv, **kw):
+        calls.append((argv, kw))
+        return subprocess.CompletedProcess(argv, 0, stdout, "")
+
+    return calls, run
+
+
+def test_claude_cli_login_returns_the_plan_and_asks_in_the_plan_env(monkeypatch):
+    from aix.claude_cli import claude_cli_login
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://elsewhere.example")
+    calls, run = _status(
+        '{"loggedIn": true, "authMethod": "claude.ai", "subscriptionType": "max"}'
+    )
+    assert claude_cli_login(runner=run) == {"method": "claude.ai", "plan": "max"}
+    argv, kw = calls[0]
+    assert argv == ["claude", "auth", "status", "--json"]
+    assert "ANTHROPIC_BASE_URL" not in kw["env"]
+    assert os.path.basename(kw["cwd"]).startswith("aix-claude-cli-")
+
+
+def test_claude_cli_login_accepts_the_plan_token():
+    """Review of #136: with CLAUDE_CODE_OAUTH_TOKEN the CLI says oauth_token, firstParty."""
+    from aix.claude_cli import claude_cli_login
+
+    _, run = _status('{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty"}')
+    assert claude_cli_login(runner=run) == {"method": "oauth_token", "plan": None}
+
+
+def test_claude_cli_login_turns_a_missing_or_silent_cli_into_a_runtime_error():
+    from aix.claude_cli import claude_cli_login
+
+    def missing(argv, **kw):
+        raise FileNotFoundError(argv[0])
+
+    def silent(argv, **kw):
+        raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+    with pytest.raises(RuntimeError, match="not found"):
+        claude_cli_login(runner=missing)
+    with pytest.raises(RuntimeError, match="did not answer"):
+        claude_cli_login(runner=silent)
+
+
+@pytest.mark.parametrize(
+    "stdout",
+    [
+        '{"loggedIn": true, "authMethod": "console"}',  # an API login
+        '{"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "bedrock"}',
+        '{"loggedIn": true, "authMethod": "oauth_token", "apiProvider": "vertex"}',
+        '{"loggedIn": false, "authMethod": "claude.ai"}',
+        '{"loggedIn": "yes", "authMethod": "claude.ai"}',
+        "not json",
+        "[]",
+        "",
+    ],
+)
+def test_claude_cli_login_refuses_anything_but_a_signed_in_plan(stdout):
+    from aix.claude_cli import claude_cli_login
+
+    _, run = _status(stdout)
+    with pytest.raises(RuntimeError, match="Claude plan"):
+        claude_cli_login(runner=run)
