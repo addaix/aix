@@ -75,7 +75,7 @@ Collection of commonly used prompt functions.
 ['AI', 'artificial', 'intelligence']
 ```
 
-### *exception* aix.prompts.ConstraintViolation(message, , answer=None, valid_answers=None)
+### *exception* aix.prompts.ConstraintViolation(message, `*`, answer=None, valid_answers=None)
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -129,7 +129,7 @@ attribute-based access.
 'Hola'
 ```
 
-#### add(name, template, , output_schema=None, \*\*kwargs)
+#### add(name, template, `*`, output_schema=None, \*\*kwargs)
 
 Add a function to the collection.
 
@@ -145,7 +145,7 @@ Add a function to the collection.
 
 Get all function names.
 
-### aix.prompts.constrained_answer(prompt, valid_answers, , model=None, temperature=None, enhance_prompt=False, n=1, on_violation='raise', max_retries=0, concurrency=None)
+### aix.prompts.constrained_answer(prompt, valid_answers, `*`, model=None, temperature=None, enhance_prompt=False, n=1, on_violation='raise', max_retries=0, concurrency=None)
 
 Get an answer from the LLM constrained to a set of valid answers or types.
 
@@ -261,7 +261,7 @@ True
 ... )
 ```
 
-### aix.prompts.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
+### aix.prompts.prompt_func(template, `*`, output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 

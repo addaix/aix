@@ -14,7 +14,7 @@ Provides a high-level API for managing AI models across providers.
 | [`ModelManager`](#aix.ai_models.manager.ModelManager)(\*[, storage_path])   | Unified interface for AI model management.   |
 |-------------------------------------------------------------------------------------|----------------------------------------------|
 
-### *class* aix.ai_models.manager.ModelManager(, storage_path=None)
+### *class* aix.ai_models.manager.ModelManager(`*`, storage_path=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -65,7 +65,7 @@ Create a named group of models using tags.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### discover_all(, auto_register=True)
+#### discover_all(`*`, auto_register=True)
 
 Discover models from all registered sources.
 
@@ -74,7 +74,7 @@ Discover models from all registered sources.
 * **Returns:**
   Dict mapping source name to list of discovered models
 
-#### discover_from_source(source_name, , auto_register=True, verbose=True)
+#### discover_from_source(source_name, `*`, auto_register=True, verbose=True)
 
 Discover models from a registered source.
 
@@ -131,7 +131,7 @@ List all model groups.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### list_models(, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
+#### list_models(`*`, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
 
 List models with optional filtering.
 

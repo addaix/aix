@@ -115,7 +115,7 @@ Requires PIL (Pillow) to be installed.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### aix.image.create_variation(image_path, , model=None, size=None, n=1, api_key=None, \*\*kwargs)
+### aix.image.create_variation(image_path, `*`, model=None, size=None, n=1, api_key=None, \*\*kwargs)
 
 Create variations of an existing image.
 
@@ -143,7 +143,7 @@ Create variations of an existing image.
 ...     var.save(f"variation_{i}.png")
 ```
 
-### aix.image.edit_image(image_path, prompt, , mask_path=None, model=None, size=None, n=1, api_key=None, \*\*kwargs)
+### aix.image.edit_image(image_path, prompt, `*`, mask_path=None, model=None, size=None, n=1, api_key=None, \*\*kwargs)
 
 Edit an existing image based on a prompt.
 
@@ -172,7 +172,7 @@ Edit an existing image based on a prompt.
 >>> edited.save("edited_photo.png")
 ```
 
-### aix.image.generate_image(prompt, , model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
+### aix.image.generate_image(prompt, `*`, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
 
 Generate a single image from a text prompt.
 
@@ -220,7 +220,7 @@ Generate a single image from a text prompt.
 ... )
 ```
 
-### aix.image.generate_images(prompt, , n=None, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
+### aix.image.generate_images(prompt, `*`, n=None, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
 
 Generate multiple images from a text prompt.
 

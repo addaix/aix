@@ -160,7 +160,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 Top-level AIX configuration (single source of truth for defaults).
 
-### *class* aix.BatchError(exception, , index=None, message=None)
+### *class* aix.BatchError(exception, `*`, index=None, message=None)
 
 Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -198,7 +198,7 @@ True
 1
 ```
 
-### *class* aix.BatchProcessor(, batch_size=None, max_workers=None, show_progress=True)
+### *class* aix.BatchProcessor(`*`, batch_size=None, max_workers=None, show_progress=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -261,7 +261,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One aix call: which function, the model it resolved to, who called, how it ended.
 
-### *class* aix.ChatSession(system_prompt=None, , model=None, \*\*chat_kwargs)
+### *class* aix.ChatSession(system_prompt=None, `*`, model=None, \*\*chat_kwargs)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -422,7 +422,7 @@ The first choice’s validated value (needs `response_schema=`).
 Raises the recorded [`SchemaValidationError`](aix.structured.html.md#aix.structured.SchemaValidationError) if
 that choice still did not validate after the repair retries.
 
-### *exception* aix.ConstraintViolation(message, , answer=None, valid_answers=None)
+### *exception* aix.ConstraintViolation(message, `*`, answer=None, valid_answers=None)
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -742,7 +742,7 @@ Return the verdict for `aspect`, or `default` if absent.
 * **Return type:**
   [`RubricVerdict`](aix.vision.html.md#aix.vision.RubricVerdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *exception* aix.MissingCredentialError(model_or_provider, , provider=None, env_names=None)
+### *exception* aix.MissingCredentialError(model_or_provider, `*`, provider=None, env_names=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
@@ -852,7 +852,7 @@ Discover models from a source.
 True
 ```
 
-#### filter(, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
+#### filter(`*`, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
 
 Filter models by criteria.
 
@@ -947,7 +947,7 @@ Get detailed information about a model.
 128000
 ```
 
-#### recommend(, task='chat', max_cost_per_mtok=None, min_context_size=None, prefer_local=False)
+#### recommend(`*`, task='chat', max_cost_per_mtok=None, min_context_size=None, prefer_local=False)
 
 Get recommended models based on requirements.
 
@@ -1016,7 +1016,7 @@ attribute-based access.
 'Hola'
 ```
 
-#### add(name, template, , output_schema=None, \*\*kwargs)
+#### add(name, template, `*`, output_schema=None, \*\*kwargs)
 
 Add a function to the collection.
 
@@ -1233,7 +1233,7 @@ honoured at all).
 
 `True` when the request succeeded and the text parsed (if asked).
 
-### *class* aix.Samples(samples=(), , strategy, usage=None, n_requests=0, n_usage_reports=0, fallback_error=None)
+### *class* aix.Samples(samples=(), `*`, strategy, usage=None, n_requests=0, n_usage_reports=0, fallback_error=None)
 
 Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
@@ -1274,7 +1274,7 @@ else `None`.
 
 Every recorded error (request or parse), in sample order.
 
-### *exception* aix.SamplingError(message, , samples=None)
+### *exception* aix.SamplingError(message, `*`, samples=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
@@ -1286,7 +1286,7 @@ holds every request that was made, failed ones included (as samples whose
 `error` is set) – possibly fewer than `n`. The first failure is
 `__cause__`.
 
-### *exception* aix.SchemaValidationError(message, , text='', detail='')
+### *exception* aix.SchemaValidationError(message, `*`, text='', detail='')
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
@@ -1374,7 +1374,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Usage`](#aix.Usage)]
 
-### aix.animate_image_to_video(image_path, prompt=None, , model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
+### aix.animate_image_to_video(image_path, prompt=None, `*`, model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
 
 Animate a static image into a video.
 
@@ -1425,7 +1425,7 @@ This is a convenience wrapper around chat() for simple Q&A.
 'The capital of France is Paris.'
 ```
 
-### aix.batch_chat(prompts, , model=None, batch_size=None, max_workers=None, show_progress=False, on_error='return', \*\*chat_kwargs)
+### aix.batch_chat(prompts, `*`, model=None, batch_size=None, max_workers=None, show_progress=False, on_error='return', \*\*chat_kwargs)
 
 Process multiple chat prompts in batches.
 
@@ -1500,7 +1500,7 @@ This function processes multiple prompts efficiently by:
 ...         raise result.exception
 ```
 
-### aix.batch_embeddings(segments, , model=None, batch_size=None, show_progress=False, \*\*embedding_kwargs)
+### aix.batch_embeddings(segments, `*`, model=None, batch_size=None, show_progress=False, \*\*embedding_kwargs)
 
 Generate embeddings for multiple texts in batches.
 
@@ -1543,7 +1543,7 @@ as most embedding APIs can handle multiple texts per request.
 ...     all_vectors.append(vec)
 ```
 
-### aix.batch_process(items, process_func, , batch_size=None, max_workers=None, show_progress=False, retry_attempts=None, retry_delay=None, on_error='return')
+### aix.batch_process(items, process_func, `*`, batch_size=None, max_workers=None, show_progress=False, retry_attempts=None, retry_delay=None, on_error='return')
 
 Generic batch processing with parallel execution and retries.
 
@@ -1615,7 +1615,7 @@ Log calls made inside the `with` block to `logger`.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### aix.chat(prompt, , model=None, temperature=None, max_tokens=None, stream=False, api_key=None, \*\*kwargs)
+### aix.chat(prompt, `*`, model=None, temperature=None, max_tokens=None, stream=False, api_key=None, \*\*kwargs)
 
 Send a chat prompt and get a response.
 
@@ -1677,7 +1677,7 @@ details and provides a clean, consistent API across all models.
 '2+2 equals 4.'
 ```
 
-### aix.chat_with_history(system_prompt=None, , model=None, \*\*chat_kwargs)
+### aix.chat_with_history(system_prompt=None, `*`, model=None, \*\*chat_kwargs)
 
 Create a stateful chat session that maintains conversation history.
 
@@ -1727,7 +1727,7 @@ name(s) checked. Useful for quick setup debugging.
 True
 ```
 
-### aix.check_requirements(model_or_provider, , api_key=None)
+### aix.check_requirements(model_or_provider, `*`, api_key=None)
 
 Presence-only preflight: ensure a key for `model_or_provider` is resolvable.
 
@@ -1754,7 +1754,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.compare_images(candidate, reference, , rubric=('identity', 'costume', 'setting', 'lighting', 'props'), model=None, api_key=None, max_tokens=None, temperature=0.0, detail=None, instruction='You are a strict visual continuity supervisor. The FIRST image is the CANDIDATE; the remaining image(s) are the locked REFERENCE the candidate must match. Judge each rubric aspect INDEPENDENTLY (do not let one aspect color another). For each aspect decide whether the candidate matches the reference, give a confidence in [0.0, 1.0], and a short note explaining what matches or drifts. Then give an overall match (true only if every important aspect matches), an overall confidence, and a one-sentence explanation.', \*\*kwargs)
+### aix.compare_images(candidate, reference, `*`, rubric=('identity', 'costume', 'setting', 'lighting', 'props'), model=None, api_key=None, max_tokens=None, temperature=0.0, detail=None, instruction='You are a strict visual continuity supervisor. The FIRST image is the CANDIDATE; the remaining image(s) are the locked REFERENCE the candidate must match. Judge each rubric aspect INDEPENDENTLY (do not let one aspect color another). For each aspect decide whether the candidate matches the reference, give a confidence in [0.0, 1.0], and a short note explaining what matches or drifts. Then give an overall match (true only if every important aspect matches), an overall confidence, and a one-sentence explanation.', \*\*kwargs)
 
 Compare a `candidate` image to `reference` image(s) on a rubric.
 
@@ -1824,7 +1824,7 @@ Filmmaking rubric, a locked reference *set*:
 True
 ```
 
-### aix.complete(prompt, , model=None, temperature=None, max_tokens=None, n=1, seed=None, response_format=None, response_schema=None, max_repairs=None, api_key=None, \*\*kwargs)
+### aix.complete(prompt, `*`, model=None, temperature=None, max_tokens=None, n=1, seed=None, response_format=None, response_schema=None, max_repairs=None, api_key=None, \*\*kwargs)
 
 Send a chat prompt and get the whole response back as a [`Completion`](#aix.Completion).
 
@@ -1912,7 +1912,7 @@ Apply runtime overrides to the active config and return it.
 * **Return type:**
   [`AixConfig`](aix.config.html.md#aix.config.AixConfig)
 
-### aix.constrained_answer(prompt, valid_answers, , model=None, temperature=None, enhance_prompt=False, n=1, on_violation='raise', max_retries=0, concurrency=None)
+### aix.constrained_answer(prompt, valid_answers, `*`, model=None, temperature=None, enhance_prompt=False, n=1, on_violation='raise', max_retries=0, concurrency=None)
 
 Get an answer from the LLM constrained to a set of valid answers or types.
 
@@ -2051,7 +2051,7 @@ Compute cosine similarity between two vectors.
 True
 ```
 
-### aix.create_variation(image_path, , model=None, size=None, n=1, api_key=None, \*\*kwargs)
+### aix.create_variation(image_path, `*`, model=None, size=None, n=1, api_key=None, \*\*kwargs)
 
 Create variations of an existing image.
 
@@ -2079,7 +2079,7 @@ Create variations of an existing image.
 ...     var.save(f"variation_{i}.png")
 ```
 
-### aix.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
+### aix.describe_image(image, `*`, prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
 
 Describe (or answer a question about) `image` and return the text.
 
@@ -2161,7 +2161,7 @@ Convenience function that uses the global models instance.
 True
 ```
 
-### aix.edit_image(image_path, prompt, , mask_path=None, model=None, size=None, n=1, api_key=None, \*\*kwargs)
+### aix.edit_image(image_path, prompt, `*`, mask_path=None, model=None, size=None, n=1, api_key=None, \*\*kwargs)
 
 Edit an existing image based on a prompt.
 
@@ -2190,7 +2190,7 @@ Edit an existing image based on a prompt.
 >>> edited.save("edited_photo.png")
 ```
 
-### aix.embed(text, , model=None, \*\*kwargs)
+### aix.embed(text, `*`, model=None, \*\*kwargs)
 
 Generate embedding for a single text.
 
@@ -2227,7 +2227,7 @@ Convenience function for embedding a single text string.
 0.23  # Low similarity
 ```
 
-### aix.embeddings(segments, , model=None, api_key=None, \*\*kwargs)
+### aix.embeddings(segments, `*`, model=None, api_key=None, \*\*kwargs)
 
 Generate embeddings for multiple text segments.
 
@@ -2278,7 +2278,7 @@ details and provides a clean, consistent API across all embedding models.
 ...     all_vecs.extend(embeddings(chunk))
 ```
 
-### aix.extend_video(video_path, prompt=None, , extend_duration=2.0, model=None, \*\*kwargs)
+### aix.extend_video(video_path, prompt=None, `*`, extend_duration=2.0, model=None, \*\*kwargs)
 
 Extend an existing video with additional generated content.
 
@@ -2326,7 +2326,7 @@ Convenience function that uses the global models instance.
 True
 ```
 
-### aix.find_most_similar(query, candidates, , model=None, top_k=5, \*\*kwargs)
+### aix.find_most_similar(query, candidates, `*`, model=None, top_k=5, \*\*kwargs)
 
 Find most similar texts to a query.
 
@@ -2355,7 +2355,7 @@ Find most similar texts to a query.
 'Machine learning is a type of AI'
 ```
 
-### aix.generate_image(prompt, , model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
+### aix.generate_image(prompt, `*`, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
 
 Generate a single image from a text prompt.
 
@@ -2403,7 +2403,7 @@ Generate a single image from a text prompt.
 ... )
 ```
 
-### aix.generate_images(prompt, , n=None, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
+### aix.generate_images(prompt, `*`, n=None, model=None, size=None, quality=None, style=None, response_format=None, api_key=None, \*\*kwargs)
 
 Generate multiple images from a text prompt.
 
@@ -2434,7 +2434,7 @@ Generate multiple images from a text prompt.
 ...     img.save(f"robot_{i}.png")
 ```
 
-### aix.generate_video(prompt, , model=None, duration=5.0, resolution='1280x720', fps=24, aspect_ratio=None, style=None, seed=None, api_key=None, \*\*kwargs)
+### aix.generate_video(prompt, `*`, model=None, duration=5.0, resolution='1280x720', fps=24, aspect_ratio=None, style=None, seed=None, api_key=None, \*\*kwargs)
 
 Generate a video from a text prompt.
 
@@ -2541,7 +2541,7 @@ A logger that appends one JSON line per call to `path`.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`CallRecord`](aix.calllog.html.md#aix.calllog.CallRecord)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### aix.load_config(path=None, , environ=None)
+### aix.load_config(path=None, `*`, environ=None)
 
 Resolve an [`AixConfig`](#aix.AixConfig) from shipped defaults, TOML file, and env.
 
@@ -2557,7 +2557,7 @@ sit above this and are applied elsewhere.
 * **Returns:**
   A fully resolved [`AixConfig`](#aix.AixConfig).
 
-### aix.prompt_func(template, , output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
+### aix.prompt_func(template, `*`, output_schema=None, response_schema=None, egress=None, model=None, temperature=None, name=None, extra_fields=None, \*\*chat_kwargs)
 
 Create a callable function from a prompt template.
 
@@ -2737,7 +2737,7 @@ This is an explicit alias for prompt_func without output_schema.
 True
 ```
 
-### aix.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
+### aix.python_tool(`*`, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
@@ -2780,7 +2780,7 @@ taking the machine down, nothing more.
 True
 ```
 
-### aix.resolve_api_key(model_or_provider, , api_key=None, prompt_if_missing=False)
+### aix.resolve_api_key(model_or_provider, `*`, api_key=None, prompt_if_missing=False)
 
 Resolve an API key for `model_or_provider` through the documented layers.
 
@@ -2808,7 +2808,7 @@ an interactive prompt that persists the answer.
 'sk-explicit'
 ```
 
-### aix.resolve_model(model, , config=None)
+### aix.resolve_model(model, `*`, config=None)
 
 Resolve a semantic alias (`"fast"`, `"best"`, …) to a concrete model id.
 
@@ -2875,7 +2875,7 @@ Send `prompt` with `tools`, run the calls the model asks for, repeat.
 ('It is 5', 'answer', 2, '5')
 ```
 
-### aix.sample(prompt, , n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
+### aix.sample(prompt, `*`, n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
 
 Draw `n` answers to `prompt`, each with its finish reason and usage.
 
@@ -2976,7 +2976,7 @@ True
 True
 ```
 
-### aix.text_to_speech(text, , model=None, voice=None, speed=None, response_format='mp3', api_key=None, \*\*kwargs)
+### aix.text_to_speech(text, `*`, model=None, voice=None, speed=None, response_format='mp3', api_key=None, \*\*kwargs)
 
 Convert text to speech audio.
 
@@ -3020,7 +3020,7 @@ Convert text to speech audio.
 ... )
 ```
 
-### aix.to_image_content(image, , detail=None)
+### aix.to_image_content(image, `*`, detail=None)
 
 Build a multimodal `image_url` content block for `image`.
 
@@ -3045,7 +3045,7 @@ block is the OpenAI/LiteLLM multimodal shape understood across providers.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### aix.tool_schema(func, , name=None)
+### aix.tool_schema(func, `*`, name=None)
 
 The OpenAI-style `{"type": "function", ...}` schema of `func`.
 
@@ -3068,7 +3068,7 @@ docstring’s first paragraph.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### aix.transcribe(audio, , engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
+### aix.transcribe(audio, `*`, engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
 
 Transcribe audio to text.
 
@@ -3117,7 +3117,7 @@ are unaffected.
 ... )
 ```
 
-### aix.transcribe_with_timestamps(audio, , granularity='segment', model=None, \*\*kwargs)
+### aix.transcribe_with_timestamps(audio, `*`, granularity='segment', model=None, \*\*kwargs)
 
 Transcribe audio with detailed timestamps.
 
@@ -3143,7 +3143,7 @@ Transcribe audio with detailed timestamps.
 ...     print(f"[{start:.2f}-{end:.2f}] {text}")
 ```
 
-### aix.translate_audio(audio, , model=None, prompt=None, api_key=None, \*\*kwargs)
+### aix.translate_audio(audio, `*`, model=None, prompt=None, api_key=None, \*\*kwargs)
 
 Translate audio from any language to English.
 

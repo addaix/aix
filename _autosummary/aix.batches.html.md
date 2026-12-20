@@ -45,7 +45,7 @@ Batch embeddings:
 |-----------------------------------------------------------------------------------------------------|----------------------------------------------------------------|
 | [`BatchProcessor`](#aix.batches.BatchProcessor)(\*[, batch_size, max_workers, ...]) | Stateful batch processor for managing long-running operations. |
 
-### *class* aix.batches.BatchError(exception, , index=None, message=None)
+### *class* aix.batches.BatchError(exception, `*`, index=None, message=None)
 
 Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -83,7 +83,7 @@ True
 1
 ```
 
-### *class* aix.batches.BatchProcessor(, batch_size=None, max_workers=None, show_progress=True)
+### *class* aix.batches.BatchProcessor(`*`, batch_size=None, max_workers=None, show_progress=True)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -140,7 +140,7 @@ Save results to file.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### aix.batches.batch_chat(prompts, , model=None, batch_size=None, max_workers=None, show_progress=False, on_error='return', \*\*chat_kwargs)
+### aix.batches.batch_chat(prompts, `*`, model=None, batch_size=None, max_workers=None, show_progress=False, on_error='return', \*\*chat_kwargs)
 
 Process multiple chat prompts in batches.
 
@@ -215,7 +215,7 @@ This function processes multiple prompts efficiently by:
 ...         raise result.exception
 ```
 
-### aix.batches.batch_embeddings(segments, , model=None, batch_size=None, show_progress=False, \*\*embedding_kwargs)
+### aix.batches.batch_embeddings(segments, `*`, model=None, batch_size=None, show_progress=False, \*\*embedding_kwargs)
 
 Generate embeddings for multiple texts in batches.
 
@@ -258,7 +258,7 @@ as most embedding APIs can handle multiple texts per request.
 ...     all_vectors.append(vec)
 ```
 
-### aix.batches.batch_process(items, process_func, , batch_size=None, max_workers=None, show_progress=False, retry_attempts=None, retry_delay=None, on_error='return')
+### aix.batches.batch_process(items, process_func, `*`, batch_size=None, max_workers=None, show_progress=False, retry_attempts=None, retry_delay=None, on_error='return')
 
 Generic batch processing with parallel execution and retries.
 

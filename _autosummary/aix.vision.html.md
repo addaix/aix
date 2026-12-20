@@ -197,7 +197,7 @@ A short free-text explanation of the verdict.
 * **Type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### aix.vision.compare_images(candidate, reference, , rubric=('identity', 'costume', 'setting', 'lighting', 'props'), model=None, api_key=None, max_tokens=None, temperature=0.0, detail=None, instruction='You are a strict visual continuity supervisor. The FIRST image is the CANDIDATE; the remaining image(s) are the locked REFERENCE the candidate must match. Judge each rubric aspect INDEPENDENTLY (do not let one aspect color another). For each aspect decide whether the candidate matches the reference, give a confidence in [0.0, 1.0], and a short note explaining what matches or drifts. Then give an overall match (true only if every important aspect matches), an overall confidence, and a one-sentence explanation.', \*\*kwargs)
+### aix.vision.compare_images(candidate, reference, `*`, rubric=('identity', 'costume', 'setting', 'lighting', 'props'), model=None, api_key=None, max_tokens=None, temperature=0.0, detail=None, instruction='You are a strict visual continuity supervisor. The FIRST image is the CANDIDATE; the remaining image(s) are the locked REFERENCE the candidate must match. Judge each rubric aspect INDEPENDENTLY (do not let one aspect color another). For each aspect decide whether the candidate matches the reference, give a confidence in [0.0, 1.0], and a short note explaining what matches or drifts. Then give an overall match (true only if every important aspect matches), an overall confidence, and a one-sentence explanation.', \*\*kwargs)
 
 Compare a `candidate` image to `reference` image(s) on a rubric.
 
@@ -267,7 +267,7 @@ Filmmaking rubric, a locked reference *set*:
 True
 ```
 
-### aix.vision.describe_image(image, , prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
+### aix.vision.describe_image(image, `*`, prompt='Describe this image in detail.', model=None, api_key=None, max_tokens=None, temperature=None, detail=None, agent=None, \*\*kwargs)
 
 Describe (or answer a question about) `image` and return the text.
 
@@ -326,7 +326,7 @@ same image content through [`aix.complete()`](aix.html.md#aix.complete) (or [`ai
 >>> c.texts, c.usage
 ```
 
-### aix.vision.to_image_content(image, , detail=None)
+### aix.vision.to_image_content(image, `*`, detail=None)
 
 Build a multimodal `image_url` content block for `image`.
 

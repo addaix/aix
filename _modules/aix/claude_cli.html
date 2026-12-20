@@ -284,11 +284,13 @@
 <span class="sd">cost the CLI reports is on ``Completion.raw["total_cost_usd"]`` (see</span>
 <span class="sd">:func:`claude_cli_cost`).</span>
 
-<span class="sd">Notes: ``ANTHROPIC_API_KEY`` and ``ANTHROPIC_AUTH_TOKEN`` are removed from the child</span>
-<span class="sd">environment (the CLI would otherwise bill them, not the subscription); ``--bare`` is never used, since it skips</span>
-<span class="sd">the keychain read that finds the subscription login; the call runs in a fresh private</span>
-<span class="sd">temporary folder with</span>
-<span class="sd">no tools, MCP servers, slash commands or session persistence.</span>
+<span class="sd">Notes: the child environment is :func:`plan_env`: without ``ANTHROPIC_API_KEY`` and</span>
+<span class="sd">``ANTHROPIC_AUTH_TOKEN`` (the CLI would otherwise bill them, not the subscription) and</span>
+<span class="sd">without the variables that route a call elsewhere (``ANTHROPIC_BASE_URL``, the Bedrock,</span>
+<span class="sd">Vertex and Foundry switches and their URLs); ``--bare`` is never used, since it skips the</span>
+<span class="sd">keychain read that finds the subscription login. A caller that must stay on the plan can</span>
+<span class="sd">check the login first with :func:`claude_cli_login`. The call runs in a fresh private</span>
+<span class="sd">temporary folder with no tools, MCP servers, slash commands or session persistence.</span>
 
 <span class="sd">A run that needs tools is :func:`claude_cli_agent`: the same CLI with a set of tools you</span>
 <span class="sd">name (the tools of MCP servers you pass, built-in tools only on request), limits on</span>
@@ -309,6 +311,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">queue</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">signal</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
@@ -323,6 +326,180 @@
 
 <span class="c1">#: Environment variables removed from the ``claude`` child: either one would bill the API.</span>
 <span class="n">_API_CREDENTIAL_VARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">,</span> <span class="s2">"ANTHROPIC_AUTH_TOKEN"</span><span class="p">})</span>
+
+<span class="c1">#: Environment variables removed from the ``claude`` child: each sends the call somewhere</span>
+<span class="c1">#: other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway)</span>
+<span class="c1">#: or bills another credential. :data:`OFF_PLAN_PATTERN` catches the ones named like them.</span>
+<span class="n">ROUTING_VARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_BEDROCK_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_BEDROCK_MANTLE_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_VERTEX_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_FOUNDRY_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_AWS_BASE_URL"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_FOUNDRY_RESOURCE"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_FOUNDRY_API_KEY"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_FOUNDRY_AUTH_TOKEN"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_AWS_API_KEY"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_UNIX_SOCKET"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_IDENTITY_TOKEN"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_IDENTITY_TOKEN_FILE"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_FEDERATION_RULE_ID"</span><span class="p">,</span>
+        <span class="s2">"ANTHROPIC_PROFILE"</span><span class="p">,</span>
+        <span class="s2">"AWS_BEARER_TOKEN_BEDROCK"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_BEDROCK"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_VERTEX"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_FOUNDRY"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_GATEWAY"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_MANTLE"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_ANTHROPIC_AWS"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_SKIP_BEDROCK_AUTH"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_SKIP_VERTEX_AUTH"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_SKIP_FOUNDRY_AUTH"</span><span class="p">,</span>
+        <span class="c1"># an `ant` profile (it takes precedence and carries an endpoint and a credential)</span>
+        <span class="s2">"ANTHROPIC_CONFIG_DIR"</span><span class="p">,</span>
+        <span class="c1"># headers can carry an `x-api-key` or `authorization` of their own</span>
+        <span class="s2">"ANTHROPIC_CUSTOM_HEADERS"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1">#: Names shaped like a provider switch, an endpoint or an API credential, so a provider</span>
+<span class="c1">#: the CLI adds later is dropped too: ``CLAUDE_CODE_USE_*``, and ``ANTHROPIC_*`` ending in</span>
+<span class="c1">#: ``BASE_URL``, ``API_KEY`` or ``AUTH_TOKEN``.</span>
+<span class="n">OFF_PLAN_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"CLAUDE_CODE_USE_\w+|ANTHROPIC_(?:\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)"</span>
+<span class="p">)</span>
+
+<span class="c1">#: Names the pattern matches that move nothing off the plan (feature toggles): kept.</span>
+<span class="c1">#: Checked against the ``CLAUDE_CODE_USE_*`` names of Claude Code 2.1.353.</span>
+<span class="n">PLAN_SAFE_VARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"CLAUDE_CODE_USE_POWERSHELL_TOOL"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_COWORK_PLUGINS"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_NATIVE_FILE_SEARCH"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_USE_CCR_V2"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+
+<span class="c1">#: Every variable :func:`plan_env` removes by name (it also removes</span>
+<span class="c1">#: :data:`OFF_PLAN_PATTERN`'s). ``CLAUDE_CODE_OAUTH_TOKEN`` is a plan token: kept.</span>
+<span class="n">OFF_PLAN_VARS</span> <span class="o">=</span> <span class="n">_API_CREDENTIAL_VARS</span> <span class="o">|</span> <span class="n">ROUTING_VARS</span>
+
+
+<div class="viewcode-block" id="is_off_plan_var">
+<a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.is_off_plan_var">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_off_plan_var</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether :func:`plan_env` removes the variable ``name``.</span>
+
+<span class="sd">    &gt;&gt;&gt; [is_off_plan_var(n) for n in ("ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_NEWCLOUD",</span>
+<span class="sd">    ...  "ANTHROPIC_NEW_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "PATH")]</span>
+<span class="sd">    [True, True, True, False, False]</span>
+<span class="sd">    """</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>  <span class="c1"># Windows reads environment names in any case</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">PLAN_SAFE_VARS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">OFF_PLAN_VARS</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">OFF_PLAN_PATTERN</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">name</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="plan_env">
+<a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.plan_env">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_env</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``env`` (default: this process's environment) without the variables that bill an API</span>
+<span class="sd">    key or route the call elsewhere (:func:`is_off_plan_var`): the environment in which</span>
+<span class="sd">    ``claude`` bills the signed-in plan.</span>
+
+<span class="sd">    Not covered: a routing ``env`` block in a settings file (:func:`claude_cli_complete`</span>
+<span class="sd">    reads only a fresh private folder's, empty, project settings; an agent run reads the</span>
+<span class="sd">    settings you pass it), and an active ``ant`` profile under ``~/.config/anthropic/``,</span>
+<span class="sd">    which the CLI reads with no variable set (dropping ``ANTHROPIC_CONFIG_DIR`` does not</span>
+<span class="sd">    stop that). :func:`claude_cli_login` is the check for those. Names are compared in</span>
+<span class="sd">    upper case, as Windows reads them.</span>
+
+<span class="sd">    &gt;&gt;&gt; plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})</span>
+<span class="sd">    {'PATH': '/bin'}</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_off_plan_var</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="c1">#: The ``authMethod`` values of ``claude auth status`` that bill the plan: the claude.ai</span>
+<span class="c1">#: login, and the long-lived plan token (``CLAUDE_CODE_OAUTH_TOKEN``, from ``claude</span>
+<span class="c1">#: setup-token``).</span>
+<span class="n">PLAN_AUTH_METHODS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"claude.ai"</span><span class="p">,</span> <span class="s2">"oauth_token"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="claude_cli_login">
+<a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.claude_cli_login">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">claude_cli_login</span><span class="p">(</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">claude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
+    <span class="n">runner</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The login ``claude`` uses in :func:`plan_env`: ``{"method": ..., "plan": ...}``.</span>
+
+<span class="sd">    Runs ``claude auth status --json`` in :func:`plan_env` and in a fresh private folder.</span>
+<span class="sd">    It reads the user's settings files, which :func:`claude_cli_complete` does not (it</span>
+<span class="sd">    reads project settings only), so a routing ``env`` block there makes this refuse a</span>
+<span class="sd">    login the call itself would use (it fails safe). It raises ``RuntimeError`` unless it reports a</span>
+<span class="sd">    signed-in plan login (:data:`PLAN_AUTH_METHODS`) to Anthropic itself (``apiProvider``</span>
+<span class="sd">    ``firstParty`` when it says), so a caller that must stay on the plan can check before</span>
+<span class="sd">    its first call (a plan token is reported as present, not checked as valid). A</span>
+<span class="sd">    console API login, a cloud provider, no login, a missing ``claude``</span>
+<span class="sd">    or one that does not answer within ``timeout`` are all refused. ``plan`` is the</span>
+<span class="sd">    subscription type when the CLI says it (not for a plan token), else ``None``. Never</span>
+<span class="sd">    returns the login itself. ``runner`` is the ``subprocess.run`` seam.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-claude-cli-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">neutral</span><span class="p">:</span>
+            <span class="n">proc</span> <span class="o">=</span> <span class="p">(</span><span class="n">runner</span> <span class="ow">or</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">)(</span>
+                <span class="p">[</span><span class="n">claude</span><span class="p">,</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
+                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="n">plan_env</span><span class="p">(</span><span class="n">env</span><span class="p">),</span>
+                <span class="n">cwd</span><span class="o">=</span><span class="n">neutral</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">claude</span><span class="si">}</span><span class="s2">` was not found: install the Claude Code CLI from "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">CLAUDE_CLI_INSTALL_URL</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"`</span><span class="si">{</span><span class="n">claude</span><span class="si">}</span><span class="s2"> auth status` did not answer within </span><span class="si">{</span><span class="n">timeout</span><span class="si">}</span><span class="s2">s"</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">"</span><span class="si">{}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="n">status</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="c1"># an older CLI does not say the provider: the method alone decides then</span>
+    <span class="n">method</span><span class="p">,</span> <span class="n">provider</span> <span class="o">=</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authMethod"</span><span class="p">),</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apiProvider"</span><span class="p">,</span> <span class="s2">"firstParty"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"loggedIn"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">True</span>
+        <span class="ow">or</span> <span class="n">method</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">PLAN_AUTH_METHODS</span>
+        <span class="ow">or</span> <span class="n">provider</span> <span class="o">!=</span> <span class="s2">"firstParty"</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="s2">"claude is not signed in to a Claude plan "</span>
+            <span class="sa">f</span><span class="s2">"(logged in: </span><span class="si">{</span><span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'loggedIn'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">, method: </span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"provider: </span><span class="si">{</span><span class="n">provider</span><span class="si">!r}</span><span class="s2">); run `claude auth login`"</span>
+        <span class="p">)</span>
+    <span class="n">plan</span> <span class="o">=</span> <span class="n">status</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subscriptionType"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"plan"</span><span class="p">:</span> <span class="n">plan</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">}</span></div>
+
+
 
 <span class="c1">#: ``chat``/``complete`` arguments the CLI cannot honour: refused, not dropped.</span>
 <span class="n">UNSUPPORTED_PARAMS</span> <span class="o">=</span> <span class="p">(</span>
@@ -461,8 +638,8 @@
     <span class="p">]</span>  <span class="c1"># fmt: skip</span>
     <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
         <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
-    <span class="c1"># Both credentials would make the CLI bill the API rather than the subscription.</span>
-    <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_API_CREDENTIAL_VARS</span><span class="p">}</span>
+    <span class="c1"># A credential would bill the API, a routing variable send the call elsewhere.</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">plan_env</span><span class="p">()</span>
     <span class="c1"># A fresh private folder, not the shared temp dir: with --setting-sources project,</span>
     <span class="c1"># a .claude/settings.json someone planted there would be loaded (#91).</span>
     <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-claude-cli-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">neutral</span><span class="p">:</span>
@@ -755,13 +932,9 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_agent_env</span><span class="p">(</span><span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">"""The environment of an agent run: ``env`` (default: this process's) without the API</span>
-<span class="sd">    credential variables, and with the signed-in account's connectors turned off."""</span>
-    <span class="n">child_env</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="n">k</span><span class="p">:</span> <span class="n">v</span>
-        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">env</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_API_CREDENTIAL_VARS</span>
-    <span class="p">}</span>
+<span class="w">    </span><span class="sd">"""The environment of an agent run: :func:`plan_env` of ``env`` (default: this</span>
+<span class="sd">    process's), with the signed-in account's connectors turned off."""</span>
+    <span class="n">child_env</span> <span class="o">=</span> <span class="n">plan_env</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
     <span class="n">child_env</span><span class="p">[</span><span class="s2">"ENABLE_CLAUDEAI_MCP_SERVERS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>
     <span class="k">return</span> <span class="n">child_env</span>
 
@@ -1150,7 +1323,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=8d30b154"></script>
+</div><script src="../../_static/documentation_options.js?v=2470c532"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

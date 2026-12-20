@@ -19,11 +19,13 @@ cost the CLI reports is on `Completion.raw["total_cost_usd"]` (see
 
 ### Notes
 
-`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are removed from the child
-environment (the CLI would otherwise bill them, not the subscription); `--bare` is never used, since it skips
-the keychain read that finds the subscription login; the call runs in a fresh private
-temporary folder with
-no tools, MCP servers, slash commands or session persistence.
+the child environment is [`plan_env()`](#aix.claude_cli.plan_env): without `ANTHROPIC_API_KEY` and
+`ANTHROPIC_AUTH_TOKEN` (the CLI would otherwise bill them, not the subscription) and
+without the variables that route a call elsewhere (`ANTHROPIC_BASE_URL`, the Bedrock,
+Vertex and Foundry switches and their URLs); `--bare` is never used, since it skips the
+keychain read that finds the subscription login. A caller that must stay on the plan can
+check the login first with [`claude_cli_login()`](#aix.claude_cli.claude_cli_login). The call runs in a fresh private
+temporary folder with no tools, MCP servers, slash commands or session persistence.
 
 A run that needs tools is [`claude_cli_agent()`](#aix.claude_cli.claude_cli_agent): the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
@@ -42,23 +44,31 @@ before the prompt is sent:
 
 ### Module Attributes
 
-| [`UNSUPPORTED_PARAMS`](#aix.claude_cli.UNSUPPORTED_PARAMS)   | refused, not dropped.                                                                                                          |
-|-----------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| [`EFFORT_LEVELS`](#aix.claude_cli.EFFORT_LEVELS)        | The values `claude --effort` accepts (the CLI's reasoning-budget levels).                                                      |
-| [`HANDSHAKE_PROMPT`](#aix.claude_cli.HANDSHAKE_PROMPT)     | it carries nothing of the caller's, so the tool list can be read from the CLI's `system/init` event before the prompt is sent. |
+| [`ROUTING_VARS`](#aix.claude_cli.ROUTING_VARS)       | each sends the call somewhere other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway) or bills another credential.                                                               |
+|---------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`OFF_PLAN_PATTERN`](#aix.claude_cli.OFF_PLAN_PATTERN)   | Names shaped like a provider switch, an endpoint or an API credential, so a provider the CLI adds later is dropped too: `CLAUDE_CODE_USE_*`, and `ANTHROPIC_*` ending in `BASE_URL`, `API_KEY` or `AUTH_TOKEN`. |
+| [`PLAN_SAFE_VARS`](#aix.claude_cli.PLAN_SAFE_VARS)     | kept.                                                                                                                                                                                                           |
+| [`OFF_PLAN_VARS`](#aix.claude_cli.OFF_PLAN_VARS)      | Every variable [`plan_env()`](#aix.claude_cli.plan_env) removes by name (it also removes [`OFF_PLAN_PATTERN`](#aix.claude_cli.OFF_PLAN_PATTERN)'s).                               |
+| [`PLAN_AUTH_METHODS`](#aix.claude_cli.PLAN_AUTH_METHODS)  | the claude.ai login, and the long-lived plan token (`CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`).                                                                                                      |
+| [`UNSUPPORTED_PARAMS`](#aix.claude_cli.UNSUPPORTED_PARAMS) | refused, not dropped.                                                                                                                                                                                           |
+| [`EFFORT_LEVELS`](#aix.claude_cli.EFFORT_LEVELS)      | The values `claude --effort` accepts (the CLI's reasoning-budget levels).                                                                                                                                       |
+| [`HANDSHAKE_PROMPT`](#aix.claude_cli.HANDSHAKE_PROMPT)   | it carries nothing of the caller's, so the tool list can be read from the CLI's `system/init` event before the prompt is sent.                                                                                  |
 
 ### Functions
 
-| [`agent_message`](#aix.claude_cli.agent_message)(text)                                | One user message as a line of the CLI's `stream-json` input: what an agent run reads on stdin, so a prompt starting with `-` is never read as a flag.                                                              |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check_claude_cli`](#aix.claude_cli.check_claude_cli)()                                 | Raise `RuntimeError` with an install hint when `claude` is not on PATH.                                                                                                                                            |
-| [`claude_cli_agent`](#aix.claude_cli.claude_cli_agent)(prompt, \*, model[, system, ...]) | Run `prompt` as an agent through `claude -p`, with only the tools you name.                                                                                                                                        |
-| [`claude_cli_agent_command`](#aix.claude_cli.claude_cli_agent_command)(\*, model[, system, ...]) | The `argv` and environment of an agent run, for a caller that starts the process itself: detached, with stdin and stdout on files, in a folder of its choosing.                                                    |
-| [`claude_cli_complete`](#aix.claude_cli.claude_cli_complete)(messages, \*, model[, ...])    | Run `messages` through `claude -p` and return an [`aix.chat.Completion`](aix.html.md#aix.Completion).                                                                              |
-| [`claude_cli_cost`](#aix.claude_cli.claude_cli_cost)(completion)                        | The cost in USD the CLI reported for `completion` (notional on a subscription).                                                                                                                                    |
-| [`is_claude_cli_model`](#aix.claude_cli.is_claude_cli_model)(model)                         | Whether `model` names this backend.                                                                                                                                                                                |
-| [`read_agent_stream`](#aix.claude_cli.read_agent_stream)(lines, \*[, messages, ...])      | What the `stream-json` output of an agent run says (a file a detached run wrote, read while it runs or after): tool list, tool calls, session id and, once the run has ended, its result.                          |
-| [`refuse_unsupported`](#aix.claude_cli.refuse_unsupported)(\*\*params)                     | Raise `ValueError` for any set parameter the CLI cannot honour: the named sampling controls, an `api_key`, and any other keyword (`top_p`, `stop`, `tools`...), which would otherwise be dropped in silence (#91). |
+| [`agent_message`](#aix.claude_cli.agent_message)(text)                                | One user message as a line of the CLI's `stream-json` input: what an agent run reads on stdin, so a prompt starting with `-` is never read as a flag.                                                                                                |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_claude_cli`](#aix.claude_cli.check_claude_cli)()                                 | Raise `RuntimeError` with an install hint when `claude` is not on PATH.                                                                                                                                                                              |
+| [`claude_cli_agent`](#aix.claude_cli.claude_cli_agent)(prompt, \*, model[, system, ...]) | Run `prompt` as an agent through `claude -p`, with only the tools you name.                                                                                                                                                                          |
+| [`claude_cli_agent_command`](#aix.claude_cli.claude_cli_agent_command)(\*, model[, system, ...]) | The `argv` and environment of an agent run, for a caller that starts the process itself: detached, with stdin and stdout on files, in a folder of its choosing.                                                                                      |
+| [`claude_cli_complete`](#aix.claude_cli.claude_cli_complete)(messages, \*, model[, ...])    | Run `messages` through `claude -p` and return an [`aix.chat.Completion`](aix.html.md#aix.Completion).                                                                                                                |
+| [`claude_cli_cost`](#aix.claude_cli.claude_cli_cost)(completion)                        | The cost in USD the CLI reported for `completion` (notional on a subscription).                                                                                                                                                                      |
+| [`claude_cli_login`](#aix.claude_cli.claude_cli_login)(\*[, claude, runner, env, ...])   | The login `claude` uses in [`plan_env()`](#aix.claude_cli.plan_env): `{"method": ..., "plan": ...}`.                                                                                                                              |
+| [`is_claude_cli_model`](#aix.claude_cli.is_claude_cli_model)(model)                         | Whether `model` names this backend.                                                                                                                                                                                                                  |
+| [`is_off_plan_var`](#aix.claude_cli.is_off_plan_var)(name)                              | Whether [`plan_env()`](#aix.claude_cli.plan_env) removes the variable `name`.                                                                                                                                                     |
+| [`plan_env`](#aix.claude_cli.plan_env)([env])                                    | `env` (default: this process's environment) without the variables that bill an API key or route the call elsewhere ([`is_off_plan_var()`](#aix.claude_cli.is_off_plan_var)): the environment in which `claude` bills the signed-in plan. |
+| [`read_agent_stream`](#aix.claude_cli.read_agent_stream)(lines, \*[, messages, ...])      | What the `stream-json` output of an agent run says (a file a detached run wrote, read while it runs or after): tool list, tool calls, session id and, once the run has ended, its result.                                                            |
+| [`refuse_unsupported`](#aix.claude_cli.refuse_unsupported)(\*\*params)                     | Raise `ValueError` for any set parameter the CLI cannot honour: the named sampling controls, an `api_key`, and any other keyword (`top_p`, `stop`, `tools`...), which would otherwise be dropped in silence (#91).                                   |
 
 ### Classes
 
@@ -86,7 +96,7 @@ price (notional on a subscription), the check’s first message included; `raw` 
 the final result event (empty when the run was stopped before one); `session_id`
 is the CLI’s id for the run (the same in every event).
 
-### *exception* aix.claude_cli.AgentStopped(message, , reason, run)
+### *exception* aix.claude_cli.AgentStopped(message, `*`, reason, run)
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
@@ -96,7 +106,7 @@ The run ended without completing: a limit, a CLI error, a lost process.
 when `on_tool_call` raised, the CLI’s own word otherwise); `run` is what had happened by then, tool calls included, so
 a caller can tell what the agent already did.
 
-### *exception* aix.claude_cli.AgentTimeout(message, , reason, run)
+### *exception* aix.claude_cli.AgentTimeout(message, `*`, reason, run)
 
 Bases: [`AgentStopped`](#aix.claude_cli.AgentStopped), [`TimeoutError`](https://docs.python.org/3/builtins/exceptions.html#TimeoutError)
 
@@ -114,7 +124,44 @@ list can be read from the CLI’s `system/init` event before the prompt is sent.
 * **Type:**
   The first message of a checked run
 
-### *exception* aix.claude_cli.ToolListError(message, , prompt_sent, tools)
+### aix.claude_cli.OFF_PLAN_PATTERN *= re.compile('CLAUDE_CODE_USE_\\\\w+|ANTHROPIC_(?:\\\\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)')*
+
+Names shaped like a provider switch, an endpoint or an API credential, so a provider
+the CLI adds later is dropped too: `CLAUDE_CODE_USE_*`, and `ANTHROPIC_*` ending in
+`BASE_URL`, `API_KEY` or `AUTH_TOKEN`.
+
+### aix.claude_cli.OFF_PLAN_VARS *= frozenset({'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
+
+Every variable [`plan_env()`](#aix.claude_cli.plan_env) removes by name (it also removes
+[`OFF_PLAN_PATTERN`](#aix.claude_cli.OFF_PLAN_PATTERN)’s). `CLAUDE_CODE_OAUTH_TOKEN` is a plan token: kept.
+
+### aix.claude_cli.PLAN_AUTH_METHODS *= ('claude.ai', 'oauth_token')*
+
+the claude.ai
+login, and the long-lived plan token (`CLAUDE_CODE_OAUTH_TOKEN`, from `claude
+setup-token`).
+
+* **Type:**
+  The `authMethod` values of `claude auth status` that bill the plan
+
+### aix.claude_cli.PLAN_SAFE_VARS *= frozenset({'CLAUDE_CODE_USE_CCR_V2', 'CLAUDE_CODE_USE_COWORK_PLUGINS', 'CLAUDE_CODE_USE_NATIVE_FILE_SEARCH', 'CLAUDE_CODE_USE_POWERSHELL_TOOL'})*
+
+kept.
+Checked against the `CLAUDE_CODE_USE_*` names of Claude Code 2.1.353.
+
+* **Type:**
+  Names the pattern matches that move nothing off the plan (feature toggles)
+
+### aix.claude_cli.ROUTING_VARS *= frozenset({'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
+
+each sends the call somewhere
+other than the signed-in plan (another endpoint, a cloud provider’s Claude, a gateway)
+or bills another credential. [`OFF_PLAN_PATTERN`](#aix.claude_cli.OFF_PLAN_PATTERN) catches the ones named like them.
+
+* **Type:**
+  Environment variables removed from the `claude` child
+
+### *exception* aix.claude_cli.ToolListError(message, `*`, prompt_sent, tools)
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
@@ -145,7 +192,7 @@ Raise `RuntimeError` with an install hint when `claude` is not on PATH.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.claude_cli_agent(prompt, , model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, effort=None, append_system=None, settings=None, cwd=None, on_tool_call=None, popen=None)
+### aix.claude_cli.claude_cli_agent(prompt, `*`, model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, effort=None, append_system=None, settings=None, cwd=None, on_tool_call=None, popen=None)
 
 Run `prompt` as an agent through `claude -p`, with only the tools you name.
 
@@ -212,7 +259,7 @@ output with [`read_agent_stream()`](#aix.claude_cli.read_agent_stream).
 * **Return type:**
   [`AgentRun`](#aix.claude_cli.AgentRun)
 
-### aix.claude_cli.claude_cli_agent_command(, model, system=None, append_system=None, settings=None, mcp_config=None, builtin_tools=(), allowed_tools=None, max_turns=20, max_budget_usd=None, effort=None, env=None)
+### aix.claude_cli.claude_cli_agent_command(`*`, model, system=None, append_system=None, settings=None, mcp_config=None, builtin_tools=(), allowed_tools=None, max_turns=20, max_budget_usd=None, effort=None, env=None)
 
 The `argv` and environment of an agent run, for a caller that starts the process
 itself: detached, with stdin and stdout on files, in a folder of its choosing.
@@ -240,7 +287,7 @@ given, `claude` is looked up on this process’s `PATH`, as the agent run does.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### aix.claude_cli.claude_cli_complete(messages, , model, timeout=600, cwd=None, extra_args=(), effort=None, runner=None)
+### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, runner=None)
 
 Run `messages` through `claude -p` and return an [`aix.chat.Completion`](aix.html.md#aix.Completion).
 
@@ -260,6 +307,25 @@ The cost in USD the CLI reported for `completion` (notional on a subscription).
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
+### aix.claude_cli.claude_cli_login(`*`, claude='claude', runner=None, env=None, timeout=60)
+
+The login `claude` uses in [`plan_env()`](#aix.claude_cli.plan_env): `{"method": ..., "plan": ...}`.
+
+Runs `claude auth status --json` in [`plan_env()`](#aix.claude_cli.plan_env) and in a fresh private folder.
+It reads the user’s settings files, which [`claude_cli_complete()`](#aix.claude_cli.claude_cli_complete) does not (it
+reads project settings only), so a routing `env` block there makes this refuse a
+login the call itself would use (it fails safe). It raises `RuntimeError` unless it reports a
+signed-in plan login ([`PLAN_AUTH_METHODS`](#aix.claude_cli.PLAN_AUTH_METHODS)) to Anthropic itself (`apiProvider`
+`firstParty` when it says), so a caller that must stay on the plan can check before
+its first call (a plan token is reported as present, not checked as valid). A
+console API login, a cloud provider, no login, a missing `claude`
+or one that does not answer within `timeout` are all refused. `plan` is the
+subscription type when the CLI says it (not for a plan token), else `None`. Never
+returns the login itself. `runner` is the `subprocess.run` seam.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### aix.claude_cli.is_claude_cli_model(model)
 
 Whether `model` names this backend.
@@ -272,7 +338,41 @@ Whether `model` names this backend.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.read_agent_stream(lines, , messages=1, on_tool_call=None)
+### aix.claude_cli.is_off_plan_var(name)
+
+Whether [`plan_env()`](#aix.claude_cli.plan_env) removes the variable `name`.
+
+```pycon
+>>> [is_off_plan_var(n) for n in ("ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_NEWCLOUD",
+...  "ANTHROPIC_NEW_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "PATH")]
+[True, True, True, False, False]
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### aix.claude_cli.plan_env(env=None)
+
+`env` (default: this process’s environment) without the variables that bill an API
+key or route the call elsewhere ([`is_off_plan_var()`](#aix.claude_cli.is_off_plan_var)): the environment in which
+`claude` bills the signed-in plan.
+
+Not covered: a routing `env` block in a settings file ([`claude_cli_complete()`](#aix.claude_cli.claude_cli_complete)
+reads only a fresh private folder’s, empty, project settings; an agent run reads the
+settings you pass it), and an active `ant` profile under `~/.config/anthropic/`,
+which the CLI reads with no variable set (dropping `ANTHROPIC_CONFIG_DIR` does not
+stop that). [`claude_cli_login()`](#aix.claude_cli.claude_cli_login) is the check for those. Names are compared in
+upper case, as Windows reads them.
+
+```pycon
+>>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
+{'PATH': '/bin'}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### aix.claude_cli.read_agent_stream(lines, `*`, messages=1, on_tool_call=None)
 
 What the `stream-json` output of an agent run says (a file a detached run wrote,
 read while it runs or after): tool list, tool calls, session id and, once the run has

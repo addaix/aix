@@ -137,7 +137,7 @@ Parse and validate a reply; return the value (a model instance for Pydantic).
 * **Return type:**
   [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)
 
-### *exception* aix.structured.SchemaValidationError(message, , text='', detail='')
+### *exception* aix.structured.SchemaValidationError(message, `*`, text='', detail='')
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 

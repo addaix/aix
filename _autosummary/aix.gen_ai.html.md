@@ -8,7 +8,7 @@ Generative AI modules.
 |----------------------------------------------------------------------------------------|---------------------------------------------------|
 | [`chat_function_for_model`](#aix.gen_ai.chat_function_for_model)(model)        | Return the chat function for the specified model. |
 
-### aix.gen_ai.chat(prompt, , model, \*\*kwargs)
+### aix.gen_ai.chat(prompt, `*`, model, \*\*kwargs)
 
 Chat with the specified model.
 

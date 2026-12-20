@@ -109,7 +109,7 @@ Contains the transcribed text and optional metadata like segments and timestamps
 'Hello world'
 ```
 
-### aix.audio.text_to_speech(text, , model=None, voice=None, speed=None, response_format='mp3', api_key=None, \*\*kwargs)
+### aix.audio.text_to_speech(text, `*`, model=None, voice=None, speed=None, response_format='mp3', api_key=None, \*\*kwargs)
 
 Convert text to speech audio.
 
@@ -153,7 +153,7 @@ Convert text to speech audio.
 ... )
 ```
 
-### aix.audio.transcribe(audio, , engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
+### aix.audio.transcribe(audio, `*`, engine=None, model=None, language=None, prompt=None, response_format='text', temperature=None, timestamp_granularities=None, api_key=None, \*\*kwargs)
 
 Transcribe audio to text.
 
@@ -202,7 +202,7 @@ are unaffected.
 ... )
 ```
 
-### aix.audio.transcribe_with_timestamps(audio, , granularity='segment', model=None, \*\*kwargs)
+### aix.audio.transcribe_with_timestamps(audio, `*`, granularity='segment', model=None, \*\*kwargs)
 
 Transcribe audio with detailed timestamps.
 
@@ -228,7 +228,7 @@ Transcribe audio with detailed timestamps.
 ...     print(f"[{start:.2f}-{end:.2f}] {text}")
 ```
 
-### aix.audio.translate_audio(audio, , model=None, prompt=None, api_key=None, \*\*kwargs)
+### aix.audio.translate_audio(audio, `*`, model=None, prompt=None, api_key=None, \*\*kwargs)
 
 Translate audio from any language to English.
 

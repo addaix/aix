@@ -293,11 +293,13 @@ and <a class="reference internal" href="aix.html#aix.chat" title="aix.chat"><cod
 cost the CLI reports is on <code class="docutils literal notranslate"><span class="pre">Completion.raw[&quot;total_cost_usd&quot;]</span></code> (see
 <a class="reference internal" href="#aix.claude_cli.claude_cli_cost" title="aix.claude_cli.claude_cli_cost"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_cost()</span></code></a>).</p>
 <p class="rubric">Notes</p>
-<p><code class="docutils literal notranslate"><span class="pre">ANTHROPIC_API_KEY</span></code> and <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_AUTH_TOKEN</span></code> are removed from the child
-environment (the CLI would otherwise bill them, not the subscription); <code class="docutils literal notranslate"><span class="pre">--bare</span></code> is never used, since it skips
-the keychain read that finds the subscription login; the call runs in a fresh private
-temporary folder with
-no tools, MCP servers, slash commands or session persistence.</p>
+<p>the child environment is <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a>: without <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_API_KEY</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ANTHROPIC_AUTH_TOKEN</span></code> (the CLI would otherwise bill them, not the subscription) and
+without the variables that route a call elsewhere (<code class="docutils literal notranslate"><span class="pre">ANTHROPIC_BASE_URL</span></code>, the Bedrock,
+Vertex and Foundry switches and their URLs); <code class="docutils literal notranslate"><span class="pre">--bare</span></code> is never used, since it skips the
+keychain read that finds the subscription login. A caller that must stay on the plan can
+check the login first with <a class="reference internal" href="#aix.claude_cli.claude_cli_login" title="aix.claude_cli.claude_cli_login"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_login()</span></code></a>. The call runs in a fresh private
+temporary folder with no tools, MCP servers, slash commands or session persistence.</p>
 <p>A run that needs tools is <a class="reference internal" href="#aix.claude_cli.claude_cli_agent" title="aix.claude_cli.claude_cli_agent"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_agent()</span></code></a>: the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
 turns, spend and time, and the tool list the run really had, which can be checked
@@ -315,13 +317,28 @@ before the prompt is sent:</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.UNSUPPORTED_PARAMS" title="aix.claude_cli.UNSUPPORTED_PARAMS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNSUPPORTED_PARAMS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.ROUTING_VARS" title="aix.claude_cli.ROUTING_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ROUTING_VARS</span></code></a></p></td>
+<td><p>each sends the call somewhere other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway) or bills another credential.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.OFF_PLAN_PATTERN" title="aix.claude_cli.OFF_PLAN_PATTERN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OFF_PLAN_PATTERN</span></code></a></p></td>
+<td><p>Names shaped like a provider switch, an endpoint or an API credential, so a provider the CLI adds later is dropped too: <code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_USE_*</span></code>, and <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_*</span></code> ending in <code class="docutils literal notranslate"><span class="pre">BASE_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">API_KEY</span></code> or <code class="docutils literal notranslate"><span class="pre">AUTH_TOKEN</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.PLAN_SAFE_VARS" title="aix.claude_cli.PLAN_SAFE_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLAN_SAFE_VARS</span></code></a></p></td>
+<td><p>kept.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.OFF_PLAN_VARS" title="aix.claude_cli.OFF_PLAN_VARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OFF_PLAN_VARS</span></code></a></p></td>
+<td><p>Every variable <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a> removes by name (it also removes <a class="reference internal" href="#aix.claude_cli.OFF_PLAN_PATTERN" title="aix.claude_cli.OFF_PLAN_PATTERN"><code class="xref py py-data docutils literal notranslate"><span class="pre">OFF_PLAN_PATTERN</span></code></a>'s).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.PLAN_AUTH_METHODS" title="aix.claude_cli.PLAN_AUTH_METHODS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PLAN_AUTH_METHODS</span></code></a></p></td>
+<td><p>the claude.ai login, and the long-lived plan token (<code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_OAUTH_TOKEN</span></code>, from <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">setup-token</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.UNSUPPORTED_PARAMS" title="aix.claude_cli.UNSUPPORTED_PARAMS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">UNSUPPORTED_PARAMS</span></code></a></p></td>
 <td><p>refused, not dropped.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.EFFORT_LEVELS" title="aix.claude_cli.EFFORT_LEVELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EFFORT_LEVELS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.EFFORT_LEVELS" title="aix.claude_cli.EFFORT_LEVELS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EFFORT_LEVELS</span></code></a></p></td>
 <td><p>The values <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--effort</span></code> accepts (the CLI's reasoning-budget levels).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.HANDSHAKE_PROMPT" title="aix.claude_cli.HANDSHAKE_PROMPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDSHAKE_PROMPT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.HANDSHAKE_PROMPT" title="aix.claude_cli.HANDSHAKE_PROMPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDSHAKE_PROMPT</span></code></a></p></td>
 <td><p>it carries nothing of the caller's, so the tool list can be read from the CLI's <code class="docutils literal notranslate"><span class="pre">system/init</span></code> event before the prompt is sent.</p></td>
 </tr>
 </tbody>
@@ -349,13 +366,22 @@ before the prompt is sent:</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.claude_cli_cost" title="aix.claude_cli.claude_cli_cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_cli_cost</span></code></a>(completion)</p></td>
 <td><p>The cost in USD the CLI reported for <code class="docutils literal notranslate"><span class="pre">completion</span></code> (notional on a subscription).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.is_claude_cli_model" title="aix.claude_cli.is_claude_cli_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_claude_cli_model</span></code></a>(model)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.claude_cli_login" title="aix.claude_cli.claude_cli_login"><code class="xref py py-obj docutils literal notranslate"><span class="pre">claude_cli_login</span></code></a>(*[, claude, runner, env, ...])</p></td>
+<td><p>The login <code class="docutils literal notranslate"><span class="pre">claude</span></code> uses in <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">{&quot;method&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;plan&quot;:</span> <span class="pre">...}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.is_claude_cli_model" title="aix.claude_cli.is_claude_cli_model"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_claude_cli_model</span></code></a>(model)</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">model</span></code> names this backend.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.read_agent_stream" title="aix.claude_cli.read_agent_stream"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_agent_stream</span></code></a>(lines, *[, messages, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.is_off_plan_var" title="aix.claude_cli.is_off_plan_var"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_off_plan_var</span></code></a>(name)</p></td>
+<td><p>Whether <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a> removes the variable <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan_env</span></code></a>([env])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">env</span></code> (default: this process's environment) without the variables that bill an API key or route the call elsewhere (<a class="reference internal" href="#aix.claude_cli.is_off_plan_var" title="aix.claude_cli.is_off_plan_var"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_off_plan_var()</span></code></a>): the environment in which <code class="docutils literal notranslate"><span class="pre">claude</span></code> bills the signed-in plan.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.read_agent_stream" title="aix.claude_cli.read_agent_stream"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_agent_stream</span></code></a>(lines, *[, messages, ...])</p></td>
 <td><p>What the <code class="docutils literal notranslate"><span class="pre">stream-json</span></code> output of an agent run says (a file a detached run wrote, read while it runs or after): tool list, tool calls, session id and, once the run has ended, its result.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#aix.claude_cli.refuse_unsupported" title="aix.claude_cli.refuse_unsupported"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_unsupported</span></code></a>(**params)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#aix.claude_cli.refuse_unsupported" title="aix.claude_cli.refuse_unsupported"><code class="xref py py-obj docutils literal notranslate"><span class="pre">refuse_unsupported</span></code></a>(**params)</p></td>
 <td><p>Raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> for any set parameter the CLI cannot honour: the named sampling controls, an <code class="docutils literal notranslate"><span class="pre">api_key</span></code>, and any other keyword (<code class="docutils literal notranslate"><span class="pre">top_p</span></code>, <code class="docutils literal notranslate"><span class="pre">stop</span></code>, <code class="docutils literal notranslate"><span class="pre">tools</span></code>...), which would otherwise be dropped in silence (#91).</p></td>
 </tr>
 </tbody>
@@ -438,6 +464,59 @@ list can be read from the CLI’s <code class="docutils literal notranslate"><sp
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The first message of a checked run</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.claude_cli.OFF_PLAN_PATTERN">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">OFF_PLAN_PATTERN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('CLAUDE_CODE_USE_\\w+|ANTHROPIC_(?:\\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)')</span></span><a class="headerlink" href="#aix.claude_cli.OFF_PLAN_PATTERN" title="Link to this definition">¶</a></dt>
+<dd><p>Names shaped like a provider switch, an endpoint or an API credential, so a provider
+the CLI adds later is dropped too: <code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_USE_*</span></code>, and <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_*</span></code> ending in
+<code class="docutils literal notranslate"><span class="pre">BASE_URL</span></code>, <code class="docutils literal notranslate"><span class="pre">API_KEY</span></code> or <code class="docutils literal notranslate"><span class="pre">AUTH_TOKEN</span></code>.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.claude_cli.OFF_PLAN_VARS">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">OFF_PLAN_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'ANTHROPIC_API_KEY',</span> <span class="pre">'ANTHROPIC_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_AWS_API_KEY',</span> <span class="pre">'ANTHROPIC_AWS_BASE_URL',</span> <span class="pre">'ANTHROPIC_BASE_URL',</span> <span class="pre">'ANTHROPIC_BEDROCK_BASE_URL',</span> <span class="pre">'ANTHROPIC_BEDROCK_MANTLE_BASE_URL',</span> <span class="pre">'ANTHROPIC_CONFIG_DIR',</span> <span class="pre">'ANTHROPIC_CUSTOM_HEADERS',</span> <span class="pre">'ANTHROPIC_FEDERATION_RULE_ID',</span> <span class="pre">'ANTHROPIC_FOUNDRY_API_KEY',</span> <span class="pre">'ANTHROPIC_FOUNDRY_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_FOUNDRY_BASE_URL',</span> <span class="pre">'ANTHROPIC_FOUNDRY_RESOURCE',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN_FILE',</span> <span class="pre">'ANTHROPIC_PROFILE',</span> <span class="pre">'ANTHROPIC_UNIX_SOCKET',</span> <span class="pre">'ANTHROPIC_VERTEX_BASE_URL',</span> <span class="pre">'AWS_BEARER_TOKEN_BEDROCK',</span> <span class="pre">'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR',</span> <span class="pre">'CLAUDE_CODE_SKIP_BEDROCK_AUTH',</span> <span class="pre">'CLAUDE_CODE_SKIP_FOUNDRY_AUTH',</span> <span class="pre">'CLAUDE_CODE_SKIP_VERTEX_AUTH',</span> <span class="pre">'CLAUDE_CODE_USE_ANTHROPIC_AWS',</span> <span class="pre">'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD',</span> <span class="pre">'CLAUDE_CODE_USE_BEDROCK',</span> <span class="pre">'CLAUDE_CODE_USE_FOUNDRY',</span> <span class="pre">'CLAUDE_CODE_USE_GATEWAY',</span> <span class="pre">'CLAUDE_CODE_USE_MANTLE',</span> <span class="pre">'CLAUDE_CODE_USE_VERTEX'})</span></span><a class="headerlink" href="#aix.claude_cli.OFF_PLAN_VARS" title="Link to this definition">¶</a></dt>
+<dd><p>Every variable <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a> removes by name (it also removes
+<a class="reference internal" href="#aix.claude_cli.OFF_PLAN_PATTERN" title="aix.claude_cli.OFF_PLAN_PATTERN"><code class="xref py py-data docutils literal notranslate"><span class="pre">OFF_PLAN_PATTERN</span></code></a>’s). <code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_OAUTH_TOKEN</span></code> is a plan token: kept.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.claude_cli.PLAN_AUTH_METHODS">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">PLAN_AUTH_METHODS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('claude.ai',</span> <span class="pre">'oauth_token')</span></span><a class="headerlink" href="#aix.claude_cli.PLAN_AUTH_METHODS" title="Link to this definition">¶</a></dt>
+<dd><p>the claude.ai
+login, and the long-lived plan token (<code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_OAUTH_TOKEN</span></code>, from <code class="docutils literal notranslate"><span class="pre">claude</span>
+<span class="pre">setup-token</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The <code class="docutils literal notranslate"><span class="pre">authMethod</span></code> values of <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">auth</span> <span class="pre">status</span></code> that bill the plan</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.claude_cli.PLAN_SAFE_VARS">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">PLAN_SAFE_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'CLAUDE_CODE_USE_CCR_V2',</span> <span class="pre">'CLAUDE_CODE_USE_COWORK_PLUGINS',</span> <span class="pre">'CLAUDE_CODE_USE_NATIVE_FILE_SEARCH',</span> <span class="pre">'CLAUDE_CODE_USE_POWERSHELL_TOOL'})</span></span><a class="headerlink" href="#aix.claude_cli.PLAN_SAFE_VARS" title="Link to this definition">¶</a></dt>
+<dd><p>kept.
+Checked against the <code class="docutils literal notranslate"><span class="pre">CLAUDE_CODE_USE_*</span></code> names of Claude Code 2.1.353.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Names the pattern matches that move nothing off the plan (feature toggles)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.claude_cli.ROUTING_VARS">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">ROUTING_VARS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'ANTHROPIC_AWS_API_KEY',</span> <span class="pre">'ANTHROPIC_AWS_BASE_URL',</span> <span class="pre">'ANTHROPIC_BASE_URL',</span> <span class="pre">'ANTHROPIC_BEDROCK_BASE_URL',</span> <span class="pre">'ANTHROPIC_BEDROCK_MANTLE_BASE_URL',</span> <span class="pre">'ANTHROPIC_CONFIG_DIR',</span> <span class="pre">'ANTHROPIC_CUSTOM_HEADERS',</span> <span class="pre">'ANTHROPIC_FEDERATION_RULE_ID',</span> <span class="pre">'ANTHROPIC_FOUNDRY_API_KEY',</span> <span class="pre">'ANTHROPIC_FOUNDRY_AUTH_TOKEN',</span> <span class="pre">'ANTHROPIC_FOUNDRY_BASE_URL',</span> <span class="pre">'ANTHROPIC_FOUNDRY_RESOURCE',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN',</span> <span class="pre">'ANTHROPIC_IDENTITY_TOKEN_FILE',</span> <span class="pre">'ANTHROPIC_PROFILE',</span> <span class="pre">'ANTHROPIC_UNIX_SOCKET',</span> <span class="pre">'ANTHROPIC_VERTEX_BASE_URL',</span> <span class="pre">'AWS_BEARER_TOKEN_BEDROCK',</span> <span class="pre">'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR',</span> <span class="pre">'CLAUDE_CODE_SKIP_BEDROCK_AUTH',</span> <span class="pre">'CLAUDE_CODE_SKIP_FOUNDRY_AUTH',</span> <span class="pre">'CLAUDE_CODE_SKIP_VERTEX_AUTH',</span> <span class="pre">'CLAUDE_CODE_USE_ANTHROPIC_AWS',</span> <span class="pre">'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD',</span> <span class="pre">'CLAUDE_CODE_USE_BEDROCK',</span> <span class="pre">'CLAUDE_CODE_USE_FOUNDRY',</span> <span class="pre">'CLAUDE_CODE_USE_GATEWAY',</span> <span class="pre">'CLAUDE_CODE_USE_MANTLE',</span> <span class="pre">'CLAUDE_CODE_USE_VERTEX'})</span></span><a class="headerlink" href="#aix.claude_cli.ROUTING_VARS" title="Link to this definition">¶</a></dt>
+<dd><p>each sends the call somewhere
+other than the signed-in plan (another endpoint, a cloud provider’s Claude, a gateway)
+or bills another credential. <a class="reference internal" href="#aix.claude_cli.OFF_PLAN_PATTERN" title="aix.claude_cli.OFF_PLAN_PATTERN"><code class="xref py py-data docutils literal notranslate"><span class="pre">OFF_PLAN_PATTERN</span></code></a> catches the ones named like them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Environment variables removed from the <code class="docutils literal notranslate"><span class="pre">claude</span></code> child</p>
 </dd>
 </dl>
 </dd></dl>
@@ -607,6 +686,28 @@ call time).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="aix.claude_cli.claude_cli_login">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">claude_cli_login</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'claude'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/claude_cli.html#claude_cli_login"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.claude_cli.claude_cli_login" title="Link to this definition">¶</a></dt>
+<dd><p>The login <code class="docutils literal notranslate"><span class="pre">claude</span></code> uses in <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">{&quot;method&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;plan&quot;:</span> <span class="pre">...}</span></code>.</p>
+<p>Runs <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">auth</span> <span class="pre">status</span> <span class="pre">--json</span></code> in <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a> and in a fresh private folder.
+It reads the user’s settings files, which <a class="reference internal" href="#aix.claude_cli.claude_cli_complete" title="aix.claude_cli.claude_cli_complete"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_complete()</span></code></a> does not (it
+reads project settings only), so a routing <code class="docutils literal notranslate"><span class="pre">env</span></code> block there makes this refuse a
+login the call itself would use (it fails safe). It raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> unless it reports a
+signed-in plan login (<a class="reference internal" href="#aix.claude_cli.PLAN_AUTH_METHODS" title="aix.claude_cli.PLAN_AUTH_METHODS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PLAN_AUTH_METHODS</span></code></a>) to Anthropic itself (<code class="docutils literal notranslate"><span class="pre">apiProvider</span></code>
+<code class="docutils literal notranslate"><span class="pre">firstParty</span></code> when it says), so a caller that must stay on the plan can check before
+its first call (a plan token is reported as present, not checked as valid). A
+console API login, a cloud provider, no login, a missing <code class="docutils literal notranslate"><span class="pre">claude</span></code>
+or one that does not answer within <code class="docutils literal notranslate"><span class="pre">timeout</span></code> are all refused. <code class="docutils literal notranslate"><span class="pre">plan</span></code> is the
+subscription type when the CLI says it (not for a plan token), else <code class="docutils literal notranslate"><span class="pre">None</span></code>. Never
+returns the login itself. <code class="docutils literal notranslate"><span class="pre">runner</span></code> is the <code class="docutils literal notranslate"><span class="pre">subprocess.run</span></code> seam.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="aix.claude_cli.is_claude_cli_model">
 <span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">is_claude_cli_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">model</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/claude_cli.html#is_claude_cli_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.claude_cli.is_claude_cli_model" title="Link to this definition">¶</a></dt>
 <dd><p>Whether <code class="docutils literal notranslate"><span class="pre">model</span></code> names this backend.</p>
@@ -617,6 +718,45 @@ call time).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="aix.claude_cli.is_off_plan_var">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">is_off_plan_var</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/claude_cli.html#is_off_plan_var"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.claude_cli.is_off_plan_var" title="Link to this definition">¶</a></dt>
+<dd><p>Whether <a class="reference internal" href="#aix.claude_cli.plan_env" title="aix.claude_cli.plan_env"><code class="xref py py-func docutils literal notranslate"><span class="pre">plan_env()</span></code></a> removes the variable <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">is_off_plan_var</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">,</span> <span class="s2">"CLAUDE_CODE_USE_NEWCLOUD"</span><span class="p">,</span>
+<span class="gp">... </span> <span class="s2">"ANTHROPIC_NEW_API_KEY"</span><span class="p">,</span> <span class="s2">"CLAUDE_CODE_OAUTH_TOKEN"</span><span class="p">,</span> <span class="s2">"PATH"</span><span class="p">)]</span>
+<span class="go">[True, True, True, False, False]</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="aix.claude_cli.plan_env">
+<span class="sig-prename descclassname"><span class="pre">aix.claude_cli.</span></span><span class="sig-name descname"><span class="pre">plan_env</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">env</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/claude_cli.html#plan_env"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.claude_cli.plan_env" title="Link to this definition">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">env</span></code> (default: this process’s environment) without the variables that bill an API
+key or route the call elsewhere (<a class="reference internal" href="#aix.claude_cli.is_off_plan_var" title="aix.claude_cli.is_off_plan_var"><code class="xref py py-func docutils literal notranslate"><span class="pre">is_off_plan_var()</span></code></a>): the environment in which
+<code class="docutils literal notranslate"><span class="pre">claude</span></code> bills the signed-in plan.</p>
+<p>Not covered: a routing <code class="docutils literal notranslate"><span class="pre">env</span></code> block in a settings file (<a class="reference internal" href="#aix.claude_cli.claude_cli_complete" title="aix.claude_cli.claude_cli_complete"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_complete()</span></code></a>
+reads only a fresh private folder’s, empty, project settings; an agent run reads the
+settings you pass it), and an active <code class="docutils literal notranslate"><span class="pre">ant</span></code> profile under <code class="docutils literal notranslate"><span class="pre">~/.config/anthropic/</span></code>,
+which the CLI reads with no variable set (dropping <code class="docutils literal notranslate"><span class="pre">ANTHROPIC_CONFIG_DIR</span></code> does not
+stop that). <a class="reference internal" href="#aix.claude_cli.claude_cli_login" title="aix.claude_cli.claude_cli_login"><code class="xref py py-func docutils literal notranslate"><span class="pre">claude_cli_login()</span></code></a> is the check for those. Names are compared in
+upper case, as Windows reads them.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">plan_env</span><span class="p">({</span><span class="s2">"PATH"</span><span class="p">:</span> <span class="s2">"/bin"</span><span class="p">,</span> <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">:</span> <span class="s2">"https://x"</span><span class="p">,</span> <span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">:</span> <span class="s2">"k"</span><span class="p">})</span>
+<span class="go">{'PATH': '/bin'}</span>
+</pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -722,6 +862,11 @@ sampling controls, an <code class="docutils literal notranslate"><span class="pr
 <li><a class="reference internal" href="#aix.claude_cli.AgentTimeout"><code class="docutils literal notranslate"><span class="pre">AgentTimeout</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.EFFORT_LEVELS"><code class="docutils literal notranslate"><span class="pre">EFFORT_LEVELS</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.HANDSHAKE_PROMPT"><code class="docutils literal notranslate"><span class="pre">HANDSHAKE_PROMPT</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.OFF_PLAN_PATTERN"><code class="docutils literal notranslate"><span class="pre">OFF_PLAN_PATTERN</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.OFF_PLAN_VARS"><code class="docutils literal notranslate"><span class="pre">OFF_PLAN_VARS</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.PLAN_AUTH_METHODS"><code class="docutils literal notranslate"><span class="pre">PLAN_AUTH_METHODS</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.PLAN_SAFE_VARS"><code class="docutils literal notranslate"><span class="pre">PLAN_SAFE_VARS</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.ROUTING_VARS"><code class="docutils literal notranslate"><span class="pre">ROUTING_VARS</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.ToolListError"><code class="docutils literal notranslate"><span class="pre">ToolListError</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.UNSUPPORTED_PARAMS"><code class="docutils literal notranslate"><span class="pre">UNSUPPORTED_PARAMS</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.agent_message"><code class="docutils literal notranslate"><span class="pre">agent_message()</span></code></a></li>
@@ -730,7 +875,10 @@ sampling controls, an <code class="docutils literal notranslate"><span class="pr
 <li><a class="reference internal" href="#aix.claude_cli.claude_cli_agent_command"><code class="docutils literal notranslate"><span class="pre">claude_cli_agent_command()</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.claude_cli_complete"><code class="docutils literal notranslate"><span class="pre">claude_cli_complete()</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.claude_cli_cost"><code class="docutils literal notranslate"><span class="pre">claude_cli_cost()</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.claude_cli_login"><code class="docutils literal notranslate"><span class="pre">claude_cli_login()</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.is_claude_cli_model"><code class="docutils literal notranslate"><span class="pre">is_claude_cli_model()</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.is_off_plan_var"><code class="docutils literal notranslate"><span class="pre">is_off_plan_var()</span></code></a></li>
+<li><a class="reference internal" href="#aix.claude_cli.plan_env"><code class="docutils literal notranslate"><span class="pre">plan_env()</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.read_agent_stream"><code class="docutils literal notranslate"><span class="pre">read_agent_stream()</span></code></a></li>
 <li><a class="reference internal" href="#aix.claude_cli.refuse_unsupported"><code class="docutils literal notranslate"><span class="pre">refuse_unsupported()</span></code></a></li>
 </ul>
@@ -744,7 +892,7 @@ sampling controls, an <code class="docutils literal notranslate"><span class="pr
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=8d30b154"></script>
+</div><script src="../_static/documentation_options.js?v=2470c532"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

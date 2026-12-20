@@ -179,7 +179,7 @@ Convert model to dictionary representation.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* aix.ai_models.ModelManager(, storage_path=None)
+### *class* aix.ai_models.ModelManager(`*`, storage_path=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -230,7 +230,7 @@ Create a named group of models using tags.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### discover_all(, auto_register=True)
+#### discover_all(`*`, auto_register=True)
 
 Discover models from all registered sources.
 
@@ -239,7 +239,7 @@ Discover models from all registered sources.
 * **Returns:**
   Dict mapping source name to list of discovered models
 
-#### discover_from_source(source_name, , auto_register=True, verbose=True)
+#### discover_from_source(source_name, `*`, auto_register=True, verbose=True)
 
 Discover models from a registered source.
 
@@ -296,7 +296,7 @@ List all model groups.
 * **Return type:**
   [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-#### list_models(, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
+#### list_models(`*`, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
 
 List models with optional filtering.
 
@@ -377,7 +377,7 @@ Set custom metadata on a model.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### *class* aix.ai_models.ModelRegistry(, storage_path=None)
+### *class* aix.ai_models.ModelRegistry(`*`, storage_path=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Model`](aix.ai_models.base.html.md#aix.ai_models.base.Model)]
 
@@ -392,7 +392,7 @@ True
 1
 ```
 
-#### filter(, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
+#### filter(`*`, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
 
 Filter models by multiple criteria.
 
@@ -449,7 +449,7 @@ Format for Ollama API.
 
 Unique identifier for this connector.
 
-### *class* aix.ai_models.OllamaSource(, base_url='http://localhost:11434', timeout=10)
+### *class* aix.ai_models.OllamaSource(`*`, base_url='http://localhost:11434', timeout=10)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 
@@ -509,7 +509,7 @@ Formats metadata for OpenRouter, which uses the model ID directly.
 
 Unique identifier for this connector.
 
-### *class* aix.ai_models.OpenRouterSource(, timeout=30)
+### *class* aix.ai_models.OpenRouterSource(`*`, timeout=30)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 
@@ -531,7 +531,7 @@ True
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Model`](aix.ai_models.base.html.md#aix.ai_models.base.Model)]
 
-### *class* aix.ai_models.ProviderAPISource(provider_name, , api_key=None, base_url='https://api.openai.com/v1', timeout=30)
+### *class* aix.ai_models.ProviderAPISource(provider_name, `*`, api_key=None, base_url='https://api.openai.com/v1', timeout=30)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 

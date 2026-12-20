@@ -72,7 +72,7 @@ Security:
 
 Model-id prefixes whose provider runs locally and needs no API key (extend to add more).
 
-### *exception* aix.credentials.MissingCredentialError(model_or_provider, , provider=None, env_names=None)
+### *exception* aix.credentials.MissingCredentialError(model_or_provider, `*`, provider=None, env_names=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
@@ -106,7 +106,7 @@ name(s) checked. Useful for quick setup debugging.
 True
 ```
 
-### aix.credentials.check_requirements(model_or_provider, , api_key=None)
+### aix.credentials.check_requirements(model_or_provider, `*`, api_key=None)
 
 Presence-only preflight: ensure a key for `model_or_provider` is resolvable.
 
@@ -219,7 +219,7 @@ time), so the preflight checks the *same* model the function will use.
 'ran'
 ```
 
-### aix.credentials.resolve_api_key(model_or_provider, , api_key=None, prompt_if_missing=False)
+### aix.credentials.resolve_api_key(model_or_provider, `*`, api_key=None, prompt_if_missing=False)
 
 Resolve an API key for `model_or_provider` through the documented layers.
 

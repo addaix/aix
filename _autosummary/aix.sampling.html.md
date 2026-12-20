@@ -116,7 +116,7 @@ honoured at all).
 
 `True` when the request succeeded and the text parsed (if asked).
 
-### *class* aix.sampling.Samples(samples=(), , strategy, usage=None, n_requests=0, n_usage_reports=0, fallback_error=None)
+### *class* aix.sampling.Samples(samples=(), `*`, strategy, usage=None, n_requests=0, n_usage_reports=0, fallback_error=None)
 
 Bases: [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)
 
@@ -157,7 +157,7 @@ else `None`.
 
 Every recorded error (request or parse), in sample order.
 
-### *exception* aix.sampling.SamplingError(message, , samples=None)
+### *exception* aix.sampling.SamplingError(message, `*`, samples=None)
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
@@ -185,7 +185,7 @@ ValueError: n must be a positive integer, got 0
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### aix.sampling.concurrent_map(func, items, , concurrency)
+### aix.sampling.concurrent_map(func, items, `*`, concurrency)
 
 `[func(x) for x in items]`, run on up to `concurrency` threads, in order.
 
@@ -218,7 +218,7 @@ provider has since started accepting `n`. `model=None` forgets every model.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### aix.sampling.sample(prompt, , n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
+### aix.sampling.sample(prompt, `*`, n, temperature=None, seed=None, concurrency=None, model=None, strategy='auto', parse=None, response_schema=None, on_error='raise', api_key=None, \*\*kwargs)
 
 Draw `n` answers to `prompt`, each with its finish reason and usage.
 

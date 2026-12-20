@@ -74,7 +74,7 @@ the whole conversation (to continue it, or to log it).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### aix.tools.python_tool(, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
+### aix.tools.python_tool(`*`, cwd=None, timeout=60, max_memory_mb=2048, python=None, env=None, max_output_chars=20000, poll_seconds=0.2, empty_note='(the program printed nothing; use print() to show a value)')
 
 A `run_python(code)` tool: runs a Python 3 program in a subprocess.
 
@@ -155,7 +155,7 @@ Send `prompt` with `tools`, run the calls the model asks for, repeat.
 ('It is 5', 'answer', 2, '5')
 ```
 
-### aix.tools.tool_schema(func, , name=None)
+### aix.tools.tool_schema(func, `*`, name=None)
 
 The OpenAI-style `{"type": "function", ...}` schema of `func`.
 

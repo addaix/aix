@@ -8,6 +8,11 @@ aix.claude\_cli
 
    .. autosummary::
    
+      ROUTING_VARS
+      OFF_PLAN_PATTERN
+      PLAN_SAFE_VARS
+      OFF_PLAN_VARS
+      PLAN_AUTH_METHODS
       UNSUPPORTED_PARAMS
       EFFORT_LEVELS
       HANDSHAKE_PROMPT
@@ -22,7 +27,10 @@ aix.claude\_cli
       claude_cli_agent_command
       claude_cli_complete
       claude_cli_cost
+      claude_cli_login
       is_claude_cli_model
+      is_off_plan_var
+      plan_env
       read_agent_stream
       refuse_unsupported
    

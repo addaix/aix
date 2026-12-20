@@ -93,7 +93,7 @@ Format for Ollama API.
 
 Unique identifier for this connector.
 
-### *class* aix.ai_models.sources.OllamaSource(, base_url='http://localhost:11434', timeout=10)
+### *class* aix.ai_models.sources.OllamaSource(`*`, base_url='http://localhost:11434', timeout=10)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 
@@ -153,7 +153,7 @@ Formats metadata for OpenRouter, which uses the model ID directly.
 
 Unique identifier for this connector.
 
-### *class* aix.ai_models.sources.OpenRouterSource(, timeout=30)
+### *class* aix.ai_models.sources.OpenRouterSource(`*`, timeout=30)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 
@@ -175,7 +175,7 @@ True
 * **Return type:**
   [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`Model`](aix.ai_models.base.html.md#aix.ai_models.base.Model)]
 
-### *class* aix.ai_models.sources.ProviderAPISource(provider_name, , api_key=None, base_url='https://api.openai.com/v1', timeout=30)
+### *class* aix.ai_models.sources.ProviderAPISource(provider_name, `*`, api_key=None, base_url='https://api.openai.com/v1', timeout=30)
 
 Bases: [`ModelSource`](aix.ai_models.base.html.md#aix.ai_models.base.ModelSource)
 

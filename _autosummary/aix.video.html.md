@@ -103,7 +103,7 @@ Wait for video generation to complete (for async operations).
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### aix.video.animate_image(image_path, prompt=None, , model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
+### aix.video.animate_image(image_path, prompt=None, `*`, model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
 
 Animate a static image into a video.
 
@@ -153,7 +153,7 @@ Estimate the cost of video generation.
 {'runway': 0.05, 'pika': 0.03}
 ```
 
-### aix.video.extend_video(video_path, prompt=None, , extend_duration=2.0, model=None, \*\*kwargs)
+### aix.video.extend_video(video_path, prompt=None, `*`, extend_duration=2.0, model=None, \*\*kwargs)
 
 Extend an existing video with additional generated content.
 
@@ -179,7 +179,7 @@ Extend an existing video with additional generated content.
 ... )
 ```
 
-### aix.video.generate_video(prompt, , model=None, duration=5.0, resolution='1280x720', fps=24, aspect_ratio=None, style=None, seed=None, api_key=None, \*\*kwargs)
+### aix.video.generate_video(prompt, `*`, model=None, duration=5.0, resolution='1280x720', fps=24, aspect_ratio=None, style=None, seed=None, api_key=None, \*\*kwargs)
 
 Generate a video from a text prompt.
 
@@ -229,7 +229,7 @@ provider-specific API keys.
 ... )
 ```
 
-### aix.video.generate_video_pika(prompt, , duration=3.0, \*\*kwargs)
+### aix.video.generate_video_pika(prompt, `*`, duration=3.0, \*\*kwargs)
 
 Generate video using Pika Labs.
 
@@ -244,7 +244,7 @@ Requires: PIKA_API_KEY environment variable
 * **Returns:**
   GeneratedVideo object
 
-### aix.video.generate_video_runway(prompt, , duration=5.0, \*\*kwargs)
+### aix.video.generate_video_runway(prompt, `*`, duration=5.0, \*\*kwargs)
 
 Generate video using Runway ML.
 
@@ -259,7 +259,7 @@ Requires: RUNWAY_API_KEY environment variable
 * **Returns:**
   GeneratedVideo object
 
-### aix.video.generate_video_stable_diffusion(prompt, , duration=2.0, \*\*kwargs)
+### aix.video.generate_video_stable_diffusion(prompt, `*`, duration=2.0, \*\*kwargs)
 
 Generate video using Stable Diffusion Video.
 
@@ -292,7 +292,7 @@ Get list of available video generation providers.
 ['runway', 'pika']
 ```
 
-### aix.video.interpolate_frames(video_path, , target_fps=60, model=None, \*\*kwargs)
+### aix.video.interpolate_frames(video_path, `*`, target_fps=60, model=None, \*\*kwargs)
 
 Interpolate frames to create smoother video.
 

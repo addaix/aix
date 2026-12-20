@@ -186,7 +186,7 @@ asyncio task; otherwise the process-wide config.
 * **Return type:**
   [`AixConfig`](#aix.config.AixConfig)
 
-### aix.config.load_config(path=None, , environ=None)
+### aix.config.load_config(path=None, `*`, environ=None)
 
 Resolve an [`AixConfig`](#aix.config.AixConfig) from shipped defaults, TOML file, and env.
 
@@ -202,7 +202,7 @@ sit above this and are applied elsewhere.
 * **Returns:**
   A fully resolved [`AixConfig`](#aix.config.AixConfig).
 
-### aix.config.resolve_model(model, , config=None)
+### aix.config.resolve_model(model, `*`, config=None)
 
 Resolve a semantic alias (`"fast"`, `"best"`, …) to a concrete model id.
 

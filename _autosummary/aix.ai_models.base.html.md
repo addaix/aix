@@ -92,7 +92,7 @@ Convert model to dictionary representation.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]
 
-### *class* aix.ai_models.base.ModelRegistry(, storage_path=None)
+### *class* aix.ai_models.base.ModelRegistry(`*`, storage_path=None)
 
 Bases: [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Model`](#aix.ai_models.base.Model)]
 
@@ -107,7 +107,7 @@ True
 1
 ```
 
-#### filter(, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
+#### filter(`*`, provider=None, is_local=None, min_context_size=None, max_context_size=None, has_capabilities=None, tags=None, custom_filter=None)
 
 Filter models by multiple criteria.
 
