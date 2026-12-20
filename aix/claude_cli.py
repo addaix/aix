@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import subprocess
@@ -56,33 +57,77 @@ CLAUDE_CLI_INSTALL_URL = "https://docs.claude.com/en/docs/claude-code/setup"
 _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 
 #: Environment variables removed from the ``claude`` child: each sends the call somewhere
-#: other than the signed-in plan (another endpoint, or a cloud provider's Claude).
+#: other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway)
+#: or bills another credential. :data:`OFF_PLAN_PATTERN` catches the ones named like them.
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
         "ANTHROPIC_BEDROCK_BASE_URL",
+        "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
         "ANTHROPIC_VERTEX_BASE_URL",
         "ANTHROPIC_FOUNDRY_BASE_URL",
+        "ANTHROPIC_AWS_BASE_URL",
         "ANTHROPIC_FOUNDRY_RESOURCE",
         "ANTHROPIC_FOUNDRY_API_KEY",
+        "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
+        "ANTHROPIC_AWS_API_KEY",
+        "ANTHROPIC_UNIX_SOCKET",
+        "ANTHROPIC_IDENTITY_TOKEN",
+        "ANTHROPIC_IDENTITY_TOKEN_FILE",
+        "ANTHROPIC_FEDERATION_RULE_ID",
+        "ANTHROPIC_PROFILE",
         "AWS_BEARER_TOKEN_BEDROCK",
+        "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",
         "CLAUDE_CODE_USE_BEDROCK",
         "CLAUDE_CODE_USE_VERTEX",
         "CLAUDE_CODE_USE_FOUNDRY",
+        "CLAUDE_CODE_USE_GATEWAY",
+        "CLAUDE_CODE_USE_MANTLE",
+        "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+        "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
     }
 )
 
-#: Every variable :func:`plan_env` removes.
+#: Names shaped like a provider switch, an endpoint or an API credential, so a provider
+#: the CLI adds later is dropped too: ``CLAUDE_CODE_USE_*``, and ``ANTHROPIC_*`` ending in
+#: ``BASE_URL``, ``API_KEY`` or ``AUTH_TOKEN``.
+OFF_PLAN_PATTERN = re.compile(
+    r"CLAUDE_CODE_USE_\w+|ANTHROPIC_(?:\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)"
+)
+
+#: Names the pattern matches that move nothing off the plan: kept.
+PLAN_SAFE_VARS = frozenset(
+    {"CLAUDE_CODE_USE_POWERSHELL_TOOL", "CLAUDE_CODE_USE_COWORK_PLUGINS"}
+)
+
+#: Every variable :func:`plan_env` removes by name (it also removes
+#: :data:`OFF_PLAN_PATTERN`'s). ``CLAUDE_CODE_OAUTH_TOKEN`` is a plan token: kept.
 OFF_PLAN_VARS = _API_CREDENTIAL_VARS | ROUTING_VARS
 
 
+def is_off_plan_var(name: str) -> bool:
+    """Whether :func:`plan_env` removes the variable ``name``.
+
+    >>> [is_off_plan_var(n) for n in ("ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_NEWCLOUD",
+    ...  "ANTHROPIC_NEW_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "PATH")]
+    [True, True, True, False, False]
+    """
+    if name in PLAN_SAFE_VARS:
+        return False
+    return name in OFF_PLAN_VARS or bool(OFF_PLAN_PATTERN.fullmatch(name))
+
+
 def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
-    """``env`` (default: this process's environment) without :data:`OFF_PLAN_VARS`: the
-    environment in which ``claude`` bills the signed-in plan, not an API key or another
-    endpoint.
+    """``env`` (default: this process's environment) without the variables that bill an API
+    key or route the call elsewhere (:func:`is_off_plan_var`): the environment in which
+    ``claude`` bills the signed-in plan.
+
+    A routing ``env`` block in a settings file is not covered: :func:`claude_cli_complete`
+    reads only a fresh private folder's (empty) project settings; an agent run reads the
+    settings you pass it.
 
     >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
     {'PATH': '/bin'}
@@ -90,8 +135,14 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
     return {
         k: v
         for k, v in (os.environ if env is None else env).items()
-        if k not in OFF_PLAN_VARS
+        if not is_off_plan_var(k)
     }
+
+
+#: The ``authMethod`` values of ``claude auth status`` that bill the plan: the claude.ai
+#: login, and the long-lived plan token (``CLAUDE_CODE_OAUTH_TOKEN``, from ``claude
+#: setup-token``).
+PLAN_AUTH_METHODS = ("claude.ai", "oauth_token")
 
 
 def claude_cli_login(
@@ -101,34 +152,55 @@ def claude_cli_login(
     env: Optional[Mapping[str, str]] = None,
     timeout: float = 60,
 ) -> dict:
-    """The login ``claude`` uses in :func:`plan_env`: ``{"method": "claude.ai", "plan": ...}``.
+    """The login ``claude`` uses in :func:`plan_env`: ``{"method": ..., "plan": ...}``.
 
-    Runs ``claude auth status --json``; raises ``RuntimeError`` unless it reports a
-    signed-in claude.ai login (a console API login, or none, is refused), so a caller that
-    must stay on the plan can check before its first call. Never returns the login itself.
-    ``runner`` is the ``subprocess.run`` seam.
+    Runs ``claude auth status --json`` in :func:`plan_env` and in a fresh private folder
+    (as :func:`claude_cli_complete` runs); raises ``RuntimeError`` unless it reports a
+    signed-in plan login (:data:`PLAN_AUTH_METHODS`) to Anthropic itself (``apiProvider``
+    ``firstParty`` when it says), so a caller that must stay on the plan can check before
+    its first call. A console API login, a cloud provider, no login, a missing ``claude``
+    or one that does not answer within ``timeout`` are all refused. ``plan`` is the
+    subscription type when the CLI says it (not for a plan token), else ``None``. Never
+    returns the login itself. ``runner`` is the ``subprocess.run`` seam.
     """
-    proc = (runner or subprocess.run)(
-        [claude, "auth", "status", "--json"],
-        capture_output=True,
-        text=True,
-        env=plan_env(env),
-        timeout=timeout,
-    )
+    try:
+        with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
+            proc = (runner or subprocess.run)(
+                [claude, "auth", "status", "--json"],
+                capture_output=True,
+                text=True,
+                env=plan_env(env),
+                cwd=neutral,
+                timeout=timeout,
+            )
+    except FileNotFoundError:
+        raise RuntimeError(
+            f"`{claude}` was not found: install the Claude Code CLI from "
+            f"{CLAUDE_CLI_INSTALL_URL}"
+        ) from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(
+            f"`{claude} auth status` did not answer within {timeout}s"
+        ) from None
     try:
         status = json.loads(proc.stdout or "{}")
     except ValueError:
         status = {}
     if not isinstance(status, dict):
         status = {}
-    if status.get("loggedIn") is not True or status.get("authMethod") != "claude.ai":
+    method, provider = status.get("authMethod"), status.get("apiProvider", "firstParty")
+    if (
+        status.get("loggedIn") is not True
+        or method not in PLAN_AUTH_METHODS
+        or provider != "firstParty"
+    ):
         raise RuntimeError(
-            "claude is not signed in to a claude.ai plan "
-            f"(logged in: {status.get('loggedIn')!r}, method: {status.get('authMethod')!r}); "
-            "run `claude auth login`"
+            "claude is not signed in to a Claude plan "
+            f"(logged in: {status.get('loggedIn')!r}, method: {method!r}, "
+            f"provider: {provider!r}); run `claude auth login`"
         )
     plan = status.get("subscriptionType")
-    return {"method": "claude.ai", "plan": plan if isinstance(plan, str) else None}
+    return {"method": method, "plan": plan if isinstance(plan, str) else None}
 
 
 #: ``chat``/``complete`` arguments the CLI cannot honour: refused, not dropped.
