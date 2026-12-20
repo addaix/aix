@@ -9,6 +9,11 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.88] - 2026-12-20
+
+- claude_cli: drop the routing variables; claude_cli_login checks the plan ([#134](https://github.com/addaix/aix/issues/134)) ([#136](https://github.com/addaix/aix/pull/136))
+- CHANGELOG: add 0.0.86 and 0.0.87 ([#133](https://github.com/addaix/aix/pull/133))
+
 ## [0.0.87] - 2026-12-10
 
 - claude_cli_agent: options for a detached, observable run ([#129](https://github.com/addaix/aix/pull/129)) ([#131](https://github.com/addaix/aix/pull/131))
