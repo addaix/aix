@@ -563,6 +563,26 @@ def test_routing_variables_never_reach_the_chat_child(fake_cli, monkeypatch):
     assert "PATH" in kw["env"]  # the rest of the environment is kept
 
 
+@pytest.mark.parametrize("name", sorted(claude_cli.PLAN_SAFE_VARS))
+def test_each_feature_toggle_the_pattern_matches_is_kept(name):
+    assert claude_cli.plan_env({name: "1"}) == {name: "1"}
+
+
+@pytest.mark.parametrize(
+    "name", ["anthropic_api_key", "Anthropic_Base_Url", "claude_code_use_bedrock"]
+)
+def test_a_name_in_another_case_is_dropped_too(name):
+    """Windows reads environment names in any case."""
+    assert claude_cli.plan_env({name: "x", "PATH": "/bin"}) == {"PATH": "/bin"}
+
+
+def test_claude_cli_login_accepts_a_plan_from_a_cli_that_does_not_say_the_provider():
+    from aix.claude_cli import claude_cli_login
+
+    _, run = _status('{"loggedIn": true, "authMethod": "claude.ai"}')
+    assert claude_cli_login(runner=run)["method"] == "claude.ai"
+
+
 def test_the_plan_token_and_harmless_switches_are_kept():
     from aix.claude_cli import plan_env
 

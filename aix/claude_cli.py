@@ -88,6 +88,10 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
+        # an `ant` profile (it takes precedence and carries an endpoint and a credential)
+        "ANTHROPIC_CONFIG_DIR",
+        # headers can carry an `x-api-key` or `authorization` of their own
+        "ANTHROPIC_CUSTOM_HEADERS",
     }
 )
 
@@ -98,9 +102,15 @@ OFF_PLAN_PATTERN = re.compile(
     r"CLAUDE_CODE_USE_\w+|ANTHROPIC_(?:\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)"
 )
 
-#: Names the pattern matches that move nothing off the plan: kept.
+#: Names the pattern matches that move nothing off the plan (feature toggles): kept.
+#: Checked against the ``CLAUDE_CODE_USE_*`` names of Claude Code 2.1.353.
 PLAN_SAFE_VARS = frozenset(
-    {"CLAUDE_CODE_USE_POWERSHELL_TOOL", "CLAUDE_CODE_USE_COWORK_PLUGINS"}
+    {
+        "CLAUDE_CODE_USE_POWERSHELL_TOOL",
+        "CLAUDE_CODE_USE_COWORK_PLUGINS",
+        "CLAUDE_CODE_USE_NATIVE_FILE_SEARCH",
+        "CLAUDE_CODE_USE_CCR_V2",
+    }
 )
 
 #: Every variable :func:`plan_env` removes by name (it also removes
@@ -115,6 +125,7 @@ def is_off_plan_var(name: str) -> bool:
     ...  "ANTHROPIC_NEW_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "PATH")]
     [True, True, True, False, False]
     """
+    name = name.upper()  # Windows reads environment names in any case
     if name in PLAN_SAFE_VARS:
         return False
     return name in OFF_PLAN_VARS or bool(OFF_PLAN_PATTERN.fullmatch(name))
@@ -127,7 +138,7 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
 
     A routing ``env`` block in a settings file is not covered: :func:`claude_cli_complete`
     reads only a fresh private folder's (empty) project settings; an agent run reads the
-    settings you pass it.
+    settings you pass it. Names are compared in upper case, as Windows reads them.
 
     >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
     {'PATH': '/bin'}
@@ -154,8 +165,10 @@ def claude_cli_login(
 ) -> dict:
     """The login ``claude`` uses in :func:`plan_env`: ``{"method": ..., "plan": ...}``.
 
-    Runs ``claude auth status --json`` in :func:`plan_env` and in a fresh private folder
-    (as :func:`claude_cli_complete` runs); raises ``RuntimeError`` unless it reports a
+    Runs ``claude auth status --json`` in :func:`plan_env` and in a fresh private folder.
+    It reads the user's settings files, which :func:`claude_cli_complete` does not (it
+    reads project settings only), so a routing ``env`` block there makes this refuse a
+    login the call itself would use (it fails safe). It raises ``RuntimeError`` unless it reports a
     signed-in plan login (:data:`PLAN_AUTH_METHODS`) to Anthropic itself (``apiProvider``
     ``firstParty`` when it says), so a caller that must stay on the plan can check before
     its first call. A console API login, a cloud provider, no login, a missing ``claude``
@@ -188,6 +201,7 @@ def claude_cli_login(
         status = {}
     if not isinstance(status, dict):
         status = {}
+    # an older CLI does not say the provider: the method alone decides then
     method, provider = status.get("authMethod"), status.get("apiProvider", "firstParty")
     if (
         status.get("loggedIn") is not True
