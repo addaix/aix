@@ -88,6 +88,12 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
+        # model calls through a socket of the host's, as ANTHROPIC_UNIX_SOCKET
+        "CLAUDE_CODE_RUNNER_MODEL_SOCKET",
+        # a gateway's or a proxy's credential, from the CLI's own list of auth variables
+        "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
+        "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
+        "AGENT_PROXY_AUTH_TOKEN",
         # an `ant` profile (it takes precedence and carries an endpoint and a credential)
         "ANTHROPIC_CONFIG_DIR",
         # headers can carry an `x-api-key` or `authorization` of their own
@@ -140,8 +146,10 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
     reads only a fresh private folder's, empty, project settings; an agent run reads the
     settings you pass it), and an active ``ant`` profile under ``~/.config/anthropic/``,
     which the CLI reads with no variable set (dropping ``ANTHROPIC_CONFIG_DIR`` does not
-    stop that). :func:`claude_cli_login` is the check for those. Names are compared in
-    upper case, as Windows reads them.
+    stop that). :func:`claude_cli_login` is the check for those, as far as ``claude auth
+    status`` reports them: whether an active profile wins over a claude.ai login, and is
+    then reported, is not established yet. Names are compared in upper case, as Windows
+    reads them.
 
     >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
     {'PATH': '/bin'}
