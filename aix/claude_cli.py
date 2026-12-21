@@ -63,12 +63,13 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
 #: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
 #: ``AGENT_PROXY_AUTH_TOKEN``: the model transport a self-hosted runner offers only to its
-#: own sessions, behind a session token; kept, #140).
+#: own sessions, behind a session token; ``--nested-model-access``: "the runner opens a
+#: private socket for each session and puts the session's model credential on the model
+#: calls", which is how a ``claude -p`` a session starts reaches the model; kept, #140).
 #:
-#: Also kept (#140): ``CLAUDE_CODE_ORGANIZATION_UUID`` picks the organization of the plan's
-#: own OAuth login (sent as ``x-organization-uuid`` on cloud-session, trigger and remote
-#: control calls, as Claude Code 2.1.112's source shows), never a model call's endpoint or
-#: billing; ``CLAUDE_RUNNER_API_BASE_URL``, whose only use visible in 2.1.354's messages is
+#: Also kept (#140): ``CLAUDE_CODE_ORGANIZATION_UUID`` overrides the organization sent as
+#: ``x-organization-uuid`` on cloud-session, trigger, remote-control and GitHub-app calls
+#: (Claude Code 2.1.112's source), never on a model call; ``CLAUDE_RUNNER_API_BASE_URL``, whose only use visible in 2.1.354's messages is
 #: commit signing (``/sign-commit``). The 2.1.354 binary keeps each string once, so a name's
 #: reads cannot be counted there: recheck these when the CLI changes, and a name found to
 #: route goes here, with a literal test.
@@ -97,8 +98,9 @@ ROUTING_VARS = frozenset(
         # CLAUDE_CODE_API_BASE_URL || "https://api.anthropic.com"`, for the Files API, sent
         # with the plan's token): with ANTHROPIC_BASE_URL dropped it would be the first (#140)
         "CLAUDE_CODE_API_BASE_URL",
-        # a bearer credential on the CLI's list of secrets, beside its provider and network
-        # settings; what it reaches is not established, and a plan login never needs it (#140)
+        # a bearer credential on the CLI's list of secrets, beside the gateway and host-auth
+        # credentials; what it reaches is not established, and a plan login never needs it
+        # (#140)
         "CLAUDE_CODE_HFI_BEARER_TOKEN",
         "ANTHROPIC_PROFILE",
         "AWS_BEARER_TOKEN_BEDROCK",
