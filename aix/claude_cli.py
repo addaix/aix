@@ -62,7 +62,7 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: Being on the CLI's own list of secrets is not enough to be here: that list also holds
 #: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
 #: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
-#: ``AGENT_PROXY_AUTH_TOKEN``: a session's own way out, kept).
+#: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
@@ -92,8 +92,9 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
-        # a customer gateway's credential: it takes effect only under CLAUDE_CODE_USE_GATEWAY
-        # (dropped by the pattern), so these are a second line, not the first
+        # a customer gateway's credential, used under CLAUDE_CODE_USE_GATEWAY: a second line
+        # when that switch is in the environment (the pattern drops it), the first when a
+        # settings file or managed settings set it, which plan_env cannot reach
         "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
         "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
         # an `ant` profile (it may take precedence, #138, and carries an endpoint and a

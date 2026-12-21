@@ -577,7 +577,7 @@ def test_a_gateway_credential_is_dropped(name):
     [
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",  # the plan's own token
         "CLAUDE_CODE_RUNNER_MODEL_SOCKET",  # a self-hosted runner session's way out
-        "AGENT_PROXY_AUTH_TOKEN",  # the runner's agent proxy, which plan calls go through
+        "AGENT_PROXY_AUTH_TOKEN",  # the runner's agent proxy (presumed on the plan path)
     ],
 )
 def test_what_a_plan_session_needs_to_reach_anthropic_is_kept(name):
