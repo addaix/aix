@@ -92,9 +92,9 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
-        # a customer gateway's credential, used under CLAUDE_CODE_USE_GATEWAY: a second line
-        # when that switch is in the environment (the pattern drops it), the first when a
-        # settings file or managed settings set it, which plan_env cannot reach
+        # a customer gateway's credential, used under CLAUDE_CODE_USE_GATEWAY: a second
+        # line when that switch is in the environment (dropped by name and by the pattern),
+        # the first when a settings file or managed settings set it, out of plan_env's reach
         "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
         "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
         # an `ant` profile (it may take precedence, #138, and carries an endpoint and a
