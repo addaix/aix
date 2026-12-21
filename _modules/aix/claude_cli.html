@@ -330,6 +330,10 @@
 <span class="c1">#: Environment variables removed from the ``claude`` child: each sends the call somewhere</span>
 <span class="c1">#: other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway)</span>
 <span class="c1">#: or bills another credential. :data:`OFF_PLAN_PATTERN` catches the ones named like them.</span>
+<span class="c1">#: Being on the CLI's own list of secrets is not enough to be here: that list also holds</span>
+<span class="c1">#: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted</span>
+<span class="c1">#: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,</span>
+<span class="c1">#: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).</span>
 <span class="n">ROUTING_VARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">,</span>
@@ -359,7 +363,13 @@
         <span class="s2">"CLAUDE_CODE_SKIP_BEDROCK_AUTH"</span><span class="p">,</span>
         <span class="s2">"CLAUDE_CODE_SKIP_VERTEX_AUTH"</span><span class="p">,</span>
         <span class="s2">"CLAUDE_CODE_SKIP_FOUNDRY_AUTH"</span><span class="p">,</span>
-        <span class="c1"># an `ant` profile (it takes precedence and carries an endpoint and a credential)</span>
+        <span class="c1"># a customer gateway's credential, used under CLAUDE_CODE_USE_GATEWAY: a second</span>
+        <span class="c1"># line when that switch is in the environment (dropped by name and by the pattern),</span>
+        <span class="c1"># the first when a settings file or managed settings set it, out of plan_env's reach</span>
+        <span class="s2">"CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR"</span><span class="p">,</span>
+        <span class="s2">"CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER"</span><span class="p">,</span>
+        <span class="c1"># an `ant` profile (it may take precedence, #138, and carries an endpoint and a</span>
+        <span class="c1"># credential)</span>
         <span class="s2">"ANTHROPIC_CONFIG_DIR"</span><span class="p">,</span>
         <span class="c1"># headers can carry an `x-api-key` or `authorization` of their own</span>
         <span class="s2">"ANTHROPIC_CUSTOM_HEADERS"</span><span class="p">,</span>
@@ -416,8 +426,10 @@
 <span class="sd">    reads only a fresh private folder's, empty, project settings; an agent run reads the</span>
 <span class="sd">    settings you pass it), and an active ``ant`` profile under ``~/.config/anthropic/``,</span>
 <span class="sd">    which the CLI reads with no variable set (dropping ``ANTHROPIC_CONFIG_DIR`` does not</span>
-<span class="sd">    stop that). :func:`claude_cli_login` is the check for those. Names are compared in</span>
-<span class="sd">    upper case, as Windows reads them.</span>
+<span class="sd">    stop that). :func:`claude_cli_login` is the check for those, as far as ``claude auth</span>
+<span class="sd">    status`` reports them: whether an active profile wins over a claude.ai login, and is</span>
+<span class="sd">    then reported, is not established yet. Names are compared in upper case, as Windows</span>
+<span class="sd">    reads them.</span>
 
 <span class="sd">    &gt;&gt;&gt; plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})</span>
 <span class="sd">    {'PATH': '/bin'}</span>
@@ -1323,7 +1335,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=2470c532"></script>
+</div><script src="../../_static/documentation_options.js?v=86073475"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
