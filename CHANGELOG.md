@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.89] - 2026-12-21
+
+- plan_env: drop a gateway's credentials, keep what a runner session needs ([#139](https://github.com/addaix/aix/pull/139))
+
 ## [0.0.88] - 2026-12-20
 
 - claude_cli: drop the routing variables; claude_cli_login checks the plan ([#134](https://github.com/addaix/aix/issues/134)) ([#136](https://github.com/addaix/aix/pull/136))
