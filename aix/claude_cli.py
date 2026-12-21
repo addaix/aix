@@ -62,7 +62,17 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: Being on the CLI's own list of secrets is not enough to be here: that list also holds
 #: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
 #: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
-#: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).
+#: ``AGENT_PROXY_AUTH_TOKEN``: the model transport a self-hosted runner offers only to its
+#: own sessions, behind a session token; ``--nested-model-access``: "the runner opens a
+#: private socket for each session and puts the session's model credential on the model
+#: calls", which is how a ``claude -p`` a session starts reaches the model; kept, #140).
+#:
+#: Also kept (#140): ``CLAUDE_CODE_ORGANIZATION_UUID`` overrides the organization sent as
+#: ``x-organization-uuid`` on cloud-session, trigger, remote-control and GitHub-app calls
+#: (Claude Code 2.1.112's source), never on a model call; ``CLAUDE_RUNNER_API_BASE_URL``, whose only use visible in 2.1.354's messages is
+#: commit signing (``/sign-commit``). The 2.1.354 binary keeps each string once, so a name's
+#: reads cannot be counted there: recheck these when the CLI changes, and a name found to
+#: route goes here, with a literal test.
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
@@ -79,6 +89,19 @@ ROUTING_VARS = frozenset(
         "ANTHROPIC_IDENTITY_TOKEN",
         "ANTHROPIC_IDENTITY_TOKEN_FILE",
         "ANTHROPIC_FEDERATION_RULE_ID",
+        # the other half of workload identity federation ("Workload identity federation is
+        # configured in this environment (ANTHROPIC_FEDERATION_RULE_ID and
+        # ANTHROPIC_ORGANIZATION_ID), and it takes precedence over the default profile";
+        # an oidc_federation profile also takes it from here): a sign-in off the plan (#140)
+        "ANTHROPIC_ORGANIZATION_ID",
+        # an API endpoint after ANTHROPIC_BASE_URL (2.1.112: `ANTHROPIC_BASE_URL ||
+        # CLAUDE_CODE_API_BASE_URL || "https://api.anthropic.com"`, for the Files API, sent
+        # with the plan's token): with ANTHROPIC_BASE_URL dropped it would be the first (#140)
+        "CLAUDE_CODE_API_BASE_URL",
+        # a bearer credential on the CLI's list of secrets, beside the gateway and host-auth
+        # credentials; what it reaches is not established, and a plan login never needs it
+        # (#140)
+        "CLAUDE_CODE_HFI_BEARER_TOKEN",
         "ANTHROPIC_PROFILE",
         "AWS_BEARER_TOKEN_BEDROCK",
         "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",

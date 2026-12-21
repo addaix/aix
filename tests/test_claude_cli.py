@@ -577,11 +577,37 @@ def test_a_gateway_credential_is_dropped(name):
     [
         "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",  # the plan's own token
         "CLAUDE_CODE_RUNNER_MODEL_SOCKET",  # a self-hosted runner session's way out
-        "AGENT_PROXY_AUTH_TOKEN",  # the runner's agent proxy (presumed on the plan path)
+        "AGENT_PROXY_AUTH_TOKEN",  # the runner's agent proxy, for its own sessions
     ],
 )
 def test_what_a_plan_session_needs_to_reach_anthropic_is_kept(name):
     """#137: the CLI lists these among its secrets too; dropping them would break the plan."""
+    assert claude_cli.plan_env({name: "x"}) == {name: "x"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ANTHROPIC_ORGANIZATION_ID",  # workload identity federation's organization
+        "CLAUDE_CODE_API_BASE_URL",  # an API endpoint, the first once ANTHROPIC_BASE_URL goes
+        "CLAUDE_CODE_HFI_BEARER_TOKEN",  # a bearer credential, reach unknown
+    ],
+)
+def test_names_that_route_or_may_are_dropped(name):
+    """#140: named literally, so a name taken off the list by mistake is caught."""
+    assert claude_cli.plan_env({name: "x", "PATH": "/bin"}) == {"PATH": "/bin"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "CLAUDE_RUNNER_API_BASE_URL",  # commit signing, as far as its messages show
+        "CLAUDE_CODE_ORGANIZATION_UUID",  # the plan login's own organization
+    ],
+)
+def test_names_seen_not_to_route_are_kept(name):
+    """#140: neither picks a model call's endpoint or billing; kept, with the reason beside
+    ROUTING_VARS."""
     assert claude_cli.plan_env({name: "x"}) == {name: "x"}
 
 
