@@ -333,7 +333,17 @@
 <span class="c1">#: Being on the CLI's own list of secrets is not enough to be here: that list also holds</span>
 <span class="c1">#: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted</span>
 <span class="c1">#: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,</span>
-<span class="c1">#: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).</span>
+<span class="c1">#: ``AGENT_PROXY_AUTH_TOKEN``: the model transport a self-hosted runner offers only to its</span>
+<span class="c1">#: own sessions, behind a session token; ``--nested-model-access``: "the runner opens a</span>
+<span class="c1">#: private socket for each session and puts the session's model credential on the model</span>
+<span class="c1">#: calls", which is how a ``claude -p`` a session starts reaches the model; kept, #140).</span>
+<span class="c1">#:</span>
+<span class="c1">#: Also kept (#140): ``CLAUDE_CODE_ORGANIZATION_UUID`` overrides the organization sent as</span>
+<span class="c1">#: ``x-organization-uuid`` on cloud-session, trigger, remote-control and GitHub-app calls</span>
+<span class="c1">#: (Claude Code 2.1.112's source), never on a model call; ``CLAUDE_RUNNER_API_BASE_URL``, whose only use visible in 2.1.354's messages is</span>
+<span class="c1">#: commit signing (``/sign-commit``). The 2.1.354 binary keeps each string once, so a name's</span>
+<span class="c1">#: reads cannot be counted there: recheck these when the CLI changes, and a name found to</span>
+<span class="c1">#: route goes here, with a literal test.</span>
 <span class="n">ROUTING_VARS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">,</span>
@@ -350,6 +360,19 @@
         <span class="s2">"ANTHROPIC_IDENTITY_TOKEN"</span><span class="p">,</span>
         <span class="s2">"ANTHROPIC_IDENTITY_TOKEN_FILE"</span><span class="p">,</span>
         <span class="s2">"ANTHROPIC_FEDERATION_RULE_ID"</span><span class="p">,</span>
+        <span class="c1"># the other half of workload identity federation ("Workload identity federation is</span>
+        <span class="c1"># configured in this environment (ANTHROPIC_FEDERATION_RULE_ID and</span>
+        <span class="c1"># ANTHROPIC_ORGANIZATION_ID), and it takes precedence over the default profile";</span>
+        <span class="c1"># an oidc_federation profile also takes it from here): a sign-in off the plan (#140)</span>
+        <span class="s2">"ANTHROPIC_ORGANIZATION_ID"</span><span class="p">,</span>
+        <span class="c1"># an API endpoint after ANTHROPIC_BASE_URL (2.1.112: `ANTHROPIC_BASE_URL ||</span>
+        <span class="c1"># CLAUDE_CODE_API_BASE_URL || "https://api.anthropic.com"`, for the Files API, sent</span>
+        <span class="c1"># with the plan's token): with ANTHROPIC_BASE_URL dropped it would be the first (#140)</span>
+        <span class="s2">"CLAUDE_CODE_API_BASE_URL"</span><span class="p">,</span>
+        <span class="c1"># a bearer credential on the CLI's list of secrets, beside the gateway and host-auth</span>
+        <span class="c1"># credentials; what it reaches is not established, and a plan login never needs it</span>
+        <span class="c1"># (#140)</span>
+        <span class="s2">"CLAUDE_CODE_HFI_BEARER_TOKEN"</span><span class="p">,</span>
         <span class="s2">"ANTHROPIC_PROFILE"</span><span class="p">,</span>
         <span class="s2">"AWS_BEARER_TOKEN_BEDROCK"</span><span class="p">,</span>
         <span class="s2">"CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR"</span><span class="p">,</span>
@@ -1335,7 +1358,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=86073475"></script>
+</div><script src="../../_static/documentation_options.js?v=2f474013"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

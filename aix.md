@@ -1,4 +1,4 @@
-> built 2026-12-21 13:45 UTC from 988614f (master) · aix 0.0.88. Details: build_info.json
+> built 2026-12-21 20:39 UTC from 265f683 (master) · aix 0.0.89. Details: build_info.json
 
 # index.html.md
 
@@ -6399,7 +6399,7 @@ Names shaped like a provider switch, an endpoint or an API credential, so a prov
 the CLI adds later is dropped too: `CLAUDE_CODE_USE_*`, and `ANTHROPIC_*` ending in
 `BASE_URL`, `API_KEY` or `AUTH_TOKEN`.
 
-### aix.claude_cli.OFF_PLAN_VARS *= frozenset({'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR', 'CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
+### aix.claude_cli.OFF_PLAN_VARS *= frozenset({'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_ORGANIZATION_ID', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_BASE_URL', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR', 'CLAUDE_CODE_HFI_BEARER_TOKEN', 'CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
 
 Every variable [`plan_env()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.plan_env) removes by name (it also removes
 [`OFF_PLAN_PATTERN`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.OFF_PLAN_PATTERN)’s). `CLAUDE_CODE_OAUTH_TOKEN` is a plan token: kept.
@@ -6421,7 +6421,7 @@ Checked against the `CLAUDE_CODE_USE_*` names of Claude Code 2.1.353.
 * **Type:**
   Names the pattern matches that move nothing off the plan (feature toggles)
 
-### aix.claude_cli.ROUTING_VARS *= frozenset({'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR', 'CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
+### aix.claude_cli.ROUTING_VARS *= frozenset({'ANTHROPIC_AWS_API_KEY', 'ANTHROPIC_AWS_BASE_URL', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_BEDROCK_BASE_URL', 'ANTHROPIC_BEDROCK_MANTLE_BASE_URL', 'ANTHROPIC_CONFIG_DIR', 'ANTHROPIC_CUSTOM_HEADERS', 'ANTHROPIC_FEDERATION_RULE_ID', 'ANTHROPIC_FOUNDRY_API_KEY', 'ANTHROPIC_FOUNDRY_AUTH_TOKEN', 'ANTHROPIC_FOUNDRY_BASE_URL', 'ANTHROPIC_FOUNDRY_RESOURCE', 'ANTHROPIC_IDENTITY_TOKEN', 'ANTHROPIC_IDENTITY_TOKEN_FILE', 'ANTHROPIC_ORGANIZATION_ID', 'ANTHROPIC_PROFILE', 'ANTHROPIC_UNIX_SOCKET', 'ANTHROPIC_VERTEX_BASE_URL', 'AWS_BEARER_TOKEN_BEDROCK', 'CLAUDE_CODE_API_BASE_URL', 'CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR', 'CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR', 'CLAUDE_CODE_HFI_BEARER_TOKEN', 'CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_SKIP_FOUNDRY_AUTH', 'CLAUDE_CODE_SKIP_VERTEX_AUTH', 'CLAUDE_CODE_USE_ANTHROPIC_AWS', 'CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_FOUNDRY', 'CLAUDE_CODE_USE_GATEWAY', 'CLAUDE_CODE_USE_MANTLE', 'CLAUDE_CODE_USE_VERTEX'})*
 
 each sends the call somewhere
 other than the signed-in plan (another endpoint, a cloud provider’s Claude, a gateway)
@@ -6429,7 +6429,17 @@ or bills another credential. [`OFF_PLAN_PATTERN`](_autosummary/aix.claude_cli.ht
 Being on the CLI’s own list of secrets is not enough to be here: that list also holds
 what carries the plan (`CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR`), a self-hosted
 runner’s model socket and its agent proxy’s token (`CLAUDE_CODE_RUNNER_MODEL_SOCKET`,
-`AGENT_PROXY_AUTH_TOKEN`: presumed a session’s own way out, so kept; #140).
+`AGENT_PROXY_AUTH_TOKEN`: the model transport a self-hosted runner offers only to its
+own sessions, behind a session token; `--nested-model-access`: “the runner opens a
+private socket for each session and puts the session’s model credential on the model
+calls”, which is how a `claude -p` a session starts reaches the model; kept, #140).
+
+Also kept (#140): `CLAUDE_CODE_ORGANIZATION_UUID` overrides the organization sent as
+`x-organization-uuid` on cloud-session, trigger, remote-control and GitHub-app calls
+(Claude Code 2.1.112’s source), never on a model call; `CLAUDE_RUNNER_API_BASE_URL`, whose only use visible in 2.1.354’s messages is
+commit signing (`/sign-commit`). The 2.1.354 binary keeps each string once, so a name’s
+reads cannot be counted there: recheck these when the CLI changes, and a name found to
+route goes here, with a literal test.
 
 * **Type:**
   Environment variables removed from the `claude` child
@@ -9111,16 +9121,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 13:45 UTC** from commit 988614f on branch master, for **aix 0.0.88** (from pyproject.toml).
+This documentation was built on **2026-12-21 20:39 UTC** from commit 265f683 on branch master, for **aix 0.0.89** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 988614f493dcc4321c855e08535579eac2dfed04 |
+| Commit              | 265f6836ee4d3ac271da655e9e6710292ae95dea |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9131,9 +9143,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 50813765810                                                                   |
+| Run          | 50893595967                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 988614f493dcc4321c855e08535579eac2dfed04 (in the history of the built commit) |
+| Event commit | 265f6836ee4d3ac271da655e9e6710292ae95dea (in the history of the built commit) |
 
 ## Tools
 
@@ -9158,13 +9170,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.88, the same as the documented version.
+Latest release: 0.0.90, newer than the documented version (0.0.89).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 988614f493dcc4321c855e08535579eac2dfed04
+git checkout 265f6836ee4d3ac271da655e9e6710292ae95dea
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

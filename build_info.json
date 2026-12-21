@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-21T13:45:35Z",
+  "built_at": "2026-12-21T20:39:56Z",
   "package": {
     "name": "aix",
-    "version": "0.0.88",
+    "version": "0.0.89",
     "display_name": "aix",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "988614f493dcc4321c855e08535579eac2dfed04",
-    "short_commit": "988614f",
+    "commit": "265f6836ee4d3ac271da655e9e6710292ae95dea",
+    "short_commit": "265f683",
     "branch": "master",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/aix",
-    "commit_url": "https://github.com/addaix/aix/commit/988614f493dcc4321c855e08535579eac2dfed04",
+    "commit_url": "https://github.com/addaix/aix/commit/265f6836ee4d3ac271da655e9e6710292ae95dea",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/aix",
-    "sha": "988614f493dcc4321c855e08535579eac2dfed04",
+    "sha": "265f6836ee4d3ac271da655e9e6710292ae95dea",
     "sha_in_history": true,
     "ref": "refs/heads/master",
     "ref_name": "master",
-    "run_id": "50813765810",
-    "run_url": "https://github.com/addaix/aix/actions/runs/50813765810",
+    "run_id": "50893595967",
+    "run_url": "https://github.com/addaix/aix/actions/runs/50893595967",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,14 +60,16 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.88",
-    "relation": "same",
+    "latest": "0.0.90",
+    "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/aix && cd aix\ngit checkout 988614f493dcc4321c855e08535579eac2dfed04\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/aix && cd aix\ngit checkout 265f6836ee4d3ac271da655e9e6710292ae95dea\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": true,
-    "notes": []
+    "aligned": false,
+    "notes": [
+      "The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install aix` gives newer code than these docs describe."
+    ]
   }
 }

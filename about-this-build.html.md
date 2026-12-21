@@ -1,15 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-21 13:45 UTC** from commit 988614f on branch master, for **aix 0.0.88** (from pyproject.toml).
+This documentation was built on **2026-12-21 20:39 UTC** from commit 265f683 on branch master, for **aix 0.0.89** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 988614f493dcc4321c855e08535579eac2dfed04 |
+| Commit              | 265f6836ee4d3ac271da655e9e6710292ae95dea |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 50813765810                                                                   |
+| Run          | 50893595967                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 988614f493dcc4321c855e08535579eac2dfed04 (in the history of the built commit) |
+| Event commit | 265f6836ee4d3ac271da655e9e6710292ae95dea (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.88, the same as the documented version.
+Latest release: 0.0.90, newer than the documented version (0.0.89).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 988614f493dcc4321c855e08535579eac2dfed04
+git checkout 265f6836ee4d3ac271da655e9e6710292ae95dea
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
