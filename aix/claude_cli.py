@@ -59,6 +59,10 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: Environment variables removed from the ``claude`` child: each sends the call somewhere
 #: other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway)
 #: or bills another credential. :data:`OFF_PLAN_PATTERN` catches the ones named like them.
+#: Being on the CLI's own list of secrets is not enough to be here: that list also holds
+#: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
+#: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
+#: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
@@ -88,7 +92,13 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
-        # an `ant` profile (it takes precedence and carries an endpoint and a credential)
+        # a customer gateway's credential, used under CLAUDE_CODE_USE_GATEWAY: a second
+        # line when that switch is in the environment (dropped by name and by the pattern),
+        # the first when a settings file or managed settings set it, out of plan_env's reach
+        "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
+        "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
+        # an `ant` profile (it may take precedence, #138, and carries an endpoint and a
+        # credential)
         "ANTHROPIC_CONFIG_DIR",
         # headers can carry an `x-api-key` or `authorization` of their own
         "ANTHROPIC_CUSTOM_HEADERS",
@@ -140,8 +150,10 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
     reads only a fresh private folder's, empty, project settings; an agent run reads the
     settings you pass it), and an active ``ant`` profile under ``~/.config/anthropic/``,
     which the CLI reads with no variable set (dropping ``ANTHROPIC_CONFIG_DIR`` does not
-    stop that). :func:`claude_cli_login` is the check for those. Names are compared in
-    upper case, as Windows reads them.
+    stop that). :func:`claude_cli_login` is the check for those, as far as ``claude auth
+    status`` reports them: whether an active profile wins over a claude.ai login, and is
+    then reported, is not established yet. Names are compared in upper case, as Windows
+    reads them.
 
     >>> plan_env({"PATH": "/bin", "ANTHROPIC_BASE_URL": "https://x", "ANTHROPIC_API_KEY": "k"})
     {'PATH': '/bin'}
