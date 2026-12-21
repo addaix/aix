@@ -565,16 +565,24 @@ def test_routing_variables_never_reach_the_chat_child(fake_cli, monkeypatch):
 
 @pytest.mark.parametrize(
     "name",
-    [
-        "CLAUDE_CODE_RUNNER_MODEL_SOCKET",  # model calls through a host's socket
-        "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
-        "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
-        "AGENT_PROXY_AUTH_TOKEN",
-    ],
+    ["CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR", "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER"],
 )
-def test_a_socket_or_a_gateway_credential_is_dropped(name):
+def test_a_gateway_credential_is_dropped(name):
     """#137: named literally, so a name taken off the list by mistake is caught."""
     assert claude_cli.plan_env({name: "x", "PATH": "/bin"}) == {"PATH": "/bin"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR",  # the plan's own token
+        "CLAUDE_CODE_RUNNER_MODEL_SOCKET",  # a self-hosted runner session's way out
+        "AGENT_PROXY_AUTH_TOKEN",  # the runner's agent proxy, which plan calls go through
+    ],
+)
+def test_what_a_plan_session_needs_to_reach_anthropic_is_kept(name):
+    """#137: the CLI lists these among its secrets too; dropping them would break the plan."""
+    assert claude_cli.plan_env({name: "x"}) == {name: "x"}
 
 
 @pytest.mark.parametrize("name", sorted(claude_cli.PLAN_SAFE_VARS))

@@ -59,6 +59,10 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: Environment variables removed from the ``claude`` child: each sends the call somewhere
 #: other than the signed-in plan (another endpoint, a cloud provider's Claude, a gateway)
 #: or bills another credential. :data:`OFF_PLAN_PATTERN` catches the ones named like them.
+#: Being on the CLI's own list of secrets is not enough to be here: that list also holds
+#: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
+#: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
+#: ``AGENT_PROXY_AUTH_TOKEN``: a session's own way out, kept).
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
@@ -88,13 +92,12 @@ ROUTING_VARS = frozenset(
         "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
         "CLAUDE_CODE_SKIP_VERTEX_AUTH",
         "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
-        # model calls through a socket of the host's, as ANTHROPIC_UNIX_SOCKET
-        "CLAUDE_CODE_RUNNER_MODEL_SOCKET",
-        # a gateway's or a proxy's credential, from the CLI's own list of auth variables
+        # a customer gateway's credential: it takes effect only under CLAUDE_CODE_USE_GATEWAY
+        # (dropped by the pattern), so these are a second line, not the first
         "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR",
         "CLAUDE_CODE_HOST_GATEWAY_KEY_HELPER",
-        "AGENT_PROXY_AUTH_TOKEN",
-        # an `ant` profile (it takes precedence and carries an endpoint and a credential)
+        # an `ant` profile (it may take precedence, #138, and carries an endpoint and a
+        # credential)
         "ANTHROPIC_CONFIG_DIR",
         # headers can carry an `x-api-key` or `authorization` of their own
         "ANTHROPIC_CUSTOM_HEADERS",
