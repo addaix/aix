@@ -63,6 +63,13 @@ _API_CREDENTIAL_VARS = frozenset({"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"})
 #: what carries the plan (``CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR``), a self-hosted
 #: runner's model socket and its agent proxy's token (``CLAUDE_CODE_RUNNER_MODEL_SOCKET``,
 #: ``AGENT_PROXY_AUTH_TOKEN``: presumed a session's own way out, so kept; #140).
+#:
+#: Also kept, as Claude Code 2.1.354 shows them (#140): ``CLAUDE_RUNNER_API_BASE_URL`` (read
+#: only by commit signing, ``/sign-commit``, never for a model call);
+#: ``CLAUDE_CODE_ORGANIZATION_UUID`` (a cloud session's organization, read when a session is
+#: sent to the cloud, not to pick a sign-in); ``CLAUDE_CODE_API_BASE_URL`` and
+#: ``CLAUDE_CODE_HFI_BEARER_TOKEN`` (named in the CLI's lists only, no read found).
+#: Recheck them when the CLI changes: one found to route goes here, with a literal test.
 ROUTING_VARS = frozenset(
     {
         "ANTHROPIC_BASE_URL",
@@ -79,6 +86,11 @@ ROUTING_VARS = frozenset(
         "ANTHROPIC_IDENTITY_TOKEN",
         "ANTHROPIC_IDENTITY_TOKEN_FILE",
         "ANTHROPIC_FEDERATION_RULE_ID",
+        # the other half of workload identity federation ("Workload identity federation is
+        # configured in this environment (ANTHROPIC_FEDERATION_RULE_ID and
+        # ANTHROPIC_ORGANIZATION_ID), and it takes precedence over the default profile";
+        # an oidc_federation profile also takes it from here): a sign-in off the plan (#140)
+        "ANTHROPIC_ORGANIZATION_ID",
         "ANTHROPIC_PROFILE",
         "AWS_BEARER_TOKEN_BEDROCK",
         "CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR",

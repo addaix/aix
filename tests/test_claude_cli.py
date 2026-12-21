@@ -585,6 +585,28 @@ def test_what_a_plan_session_needs_to_reach_anthropic_is_kept(name):
     assert claude_cli.plan_env({name: "x"}) == {name: "x"}
 
 
+def test_the_federation_organization_is_dropped():
+    """#140: with ANTHROPIC_FEDERATION_RULE_ID (or a profile's rule id) it signs in by
+    workload identity federation, which takes precedence over the plan's login."""
+    env = {"ANTHROPIC_ORGANIZATION_ID": "org", "PATH": "/bin"}
+    assert claude_cli.plan_env(env) == {"PATH": "/bin"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "CLAUDE_RUNNER_API_BASE_URL",  # commit signing only
+        "CLAUDE_CODE_ORGANIZATION_UUID",  # a cloud session's organization
+        "CLAUDE_CODE_API_BASE_URL",  # named in the CLI's lists only
+        "CLAUDE_CODE_HFI_BEARER_TOKEN",  # named in the CLI's lists only
+    ],
+)
+def test_names_seen_not_to_route_are_kept(name):
+    """#140: in Claude Code 2.1.354 none of these picks the endpoint or the sign-in of a
+    model call; kept, with the reason beside ROUTING_VARS."""
+    assert claude_cli.plan_env({name: "x"}) == {name: "x"}
+
+
 @pytest.mark.parametrize("name", sorted(claude_cli.PLAN_SAFE_VARS))
 def test_each_feature_toggle_the_pattern_matches_is_kept(name):
     assert claude_cli.plan_env({name: "1"}) == {name: "1"}
