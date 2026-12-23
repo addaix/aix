@@ -33,7 +33,7 @@
 - [aix.video](_autosummary/aix.video.html.md): Video generation interface for AIX.
 - [aix.vision](_autosummary/aix.vision.html.md): Image-to-text (vision) interface for AIX.
 - [For AI agents](ai-agents.html.md): aix ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 20:39 UTC from commit 265f683 on branch master, for aix 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 17:48 UTC from commit 5f894d1 on branch master, for aix 0...
 
 ## Optional
 

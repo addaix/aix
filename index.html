@@ -462,7 +462,7 @@ provider error:</p>
 </pre></div>
 </div>
 <section id="provider-environment-variable">
-<span id="provider--environment-variable"></span><h3>Provider → environment variable<a class="headerlink" href="#provider-environment-variable" title="Link to this heading">¶</a></h3>
+<h3>Provider → environment variable<a class="headerlink" href="#provider-environment-variable" title="Link to this heading">¶</a></h3>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -493,7 +493,7 @@ provider error:</p>
 <td><p>https://console.mistral.ai/api-keys/</p></td>
 </tr>
 <tr class="row-odd"><td><p>Cohere</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">COHERE_API_KEY</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">COHERE_API_KEY</span></code> (or <code class="docutils literal notranslate"><span class="pre">CO_API_KEY</span></code>)</p></td>
 <td><p>https://dashboard.cohere.com/api-keys</p></td>
 </tr>
 <tr class="row-even"><td><p>Groq</p></td>
@@ -526,7 +526,7 @@ store lives in your user app-config folder — never in the repo.</p>
 <section id="core-features">
 <h2>Core Features<a class="headerlink" href="#core-features" title="Link to this heading">¶</a></h2>
 <section id="chat-interface">
-<span id="1-chat-interface"></span><h3>1. Chat Interface<a class="headerlink" href="#chat-interface" title="Link to this heading">¶</a></h3>
+<h3>1. Chat Interface<a class="headerlink" href="#chat-interface" title="Link to this heading">¶</a></h3>
 <p>Clean, provider-agnostic chat completions:</p>
 <!-- wads-docs: skip needs an Anthropic API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">chat</span>
@@ -618,7 +618,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </section>
 </section>
 <section id="embeddings">
-<span id="2-embeddings"></span><h3>2. Embeddings<a class="headerlink" href="#embeddings" title="Link to this heading">¶</a></h3>
+<h3>2. Embeddings<a class="headerlink" href="#embeddings" title="Link to this heading">¶</a></h3>
 <p>Generate vector embeddings for semantic search and similarity:</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">embeddings</span><span class="p">,</span> <span class="n">embed</span><span class="p">,</span> <span class="n">cosine_similarity</span><span class="p">,</span> <span class="n">find_most_similar</span>
@@ -655,7 +655,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="b-tools-a-model-that-calls-your-python-functions">
-<span id="2b-tools-a-model-that-calls-your-python-functions"></span><h3>2b. Tools: a model that calls your Python functions<a class="headerlink" href="#b-tools-a-model-that-calls-your-python-functions" title="Link to this heading">¶</a></h3>
+<h3>2b. Tools: a model that calls your Python functions<a class="headerlink" href="#b-tools-a-model-that-calls-your-python-functions" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">run_with_tools</span></code> sends a prompt with a schema for each function (read from its signature and docstring), runs every call the model asks for, sends the results back, and repeats until the model answers. <code class="docutils literal notranslate"><span class="pre">python_tool()</span></code> is a ready-made local Python interpreter, with this environment’s packages importable and no API keys in its environment. Each program is stopped past a wall-clock timeout (60 s) and a memory cap (2 GB, and <code class="docutils literal notranslate"><span class="pre">RLIMIT_AS</span></code> on Linux), together with anything it started. It runs model-written code on your machine: it is not a sandbox.</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">run_with_tools</span><span class="p">,</span> <span class="n">python_tool</span>
@@ -688,7 +688,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="prompt-based-functions">
-<span id="3-prompt-based-functions"></span><h3>3. Prompt-Based Functions<a class="headerlink" href="#prompt-based-functions" title="Link to this heading">¶</a></h3>
+<h3>3. Prompt-Based Functions<a class="headerlink" href="#prompt-based-functions" title="Link to this heading">¶</a></h3>
 <p>Transform natural language prompts into reusable Python functions:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">prompt_func</span><span class="p">,</span> <span class="n">prompt_to_text</span><span class="p">,</span> <span class="n">prompt_to_json</span>
 
@@ -772,7 +772,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </section>
 </section>
 <section id="model-discovery-selection">
-<span id="4-model-discovery--selection"></span><h3>4. Model Discovery &amp; Selection<a class="headerlink" href="#model-discovery-selection" title="Link to this heading">¶</a></h3>
+<h3>4. Model Discovery &amp; Selection<a class="headerlink" href="#model-discovery-selection" title="Link to this heading">¶</a></h3>
 <p>Discover and filter models across providers:</p>
 <!-- wads-docs: skip needs network discovery (models.discover) and an API key to chat -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">models</span>
@@ -811,7 +811,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="batch-operations">
-<span id="5-batch-operations"></span><h3>5. Batch Operations<a class="headerlink" href="#batch-operations" title="Link to this heading">¶</a></h3>
+<h3>5. Batch Operations<a class="headerlink" href="#batch-operations" title="Link to this heading">¶</a></h3>
 <p>Process multiple requests efficiently:</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">batch_chat</span><span class="p">,</span> <span class="n">batch_embeddings</span><span class="p">,</span> <span class="n">BatchProcessor</span>
@@ -843,7 +843,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="image-generation">
-<span id="6-image-generation"></span><h3>6. Image Generation<a class="headerlink" href="#image-generation" title="Link to this heading">¶</a></h3>
+<h3>6. Image Generation<a class="headerlink" href="#image-generation" title="Link to this heading">¶</a></h3>
 <p>Generate images from text descriptions:</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_image</span><span class="p">,</span> <span class="n">generate_images</span>
@@ -875,7 +875,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="audio-operations">
-<span id="7-audio-operations"></span><h3>7. Audio Operations<a class="headerlink" href="#audio-operations" title="Link to this heading">¶</a></h3>
+<h3>7. Audio Operations<a class="headerlink" href="#audio-operations" title="Link to this heading">¶</a></h3>
 <p>Text-to-speech and speech-to-text:</p>
 <!-- wads-docs: skip needs a provider API key -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">text_to_speech</span><span class="p">,</span> <span class="n">transcribe</span><span class="p">,</span> <span class="n">transcribe_with_timestamps</span>
@@ -907,7 +907,7 @@ store lives in your user app-config folder — never in the repo.</p>
 </div>
 </section>
 <section id="video-generation-coming-soon">
-<span id="8-video-generation-coming-soon"></span><h3>8. Video Generation (Coming Soon)<a class="headerlink" href="#video-generation-coming-soon" title="Link to this heading">¶</a></h3>
+<h3>8. Video Generation (Coming Soon)<a class="headerlink" href="#video-generation-coming-soon" title="Link to this heading">¶</a></h3>
 <p>Video generation with provider-specific implementations:</p>
 <!-- wads-docs: skip video providers are not configured by default (raises NotImplementedError) -->
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">generate_video</span><span class="p">,</span> <span class="n">get_video_providers</span>
@@ -1177,7 +1177,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-21 20:39 UTC from <a href="https://github.com/addaix/aix/commit/265f6836ee4d3ac271da655e9e6710292ae95dea">265f683</a> (master) · aix 0.0.89 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 17:48 UTC from <a href="https://github.com/addaix/aix/commit/5f894d19ca9863da832d246f4193220b367889bd">5f894d1</a> (master) · aix 0.0.90 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -1296,7 +1296,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=2f474013"></script>
+</div><script src="_static/documentation_options.js?v=682b009b"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

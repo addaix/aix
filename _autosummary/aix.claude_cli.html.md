@@ -251,8 +251,8 @@ starts.
 `append_system` is added to the CLI’s own system prompt (`system` replaces it).
 `settings` (a settings file’s path, or its JSON) is passed through `--settings`,
 for permission rules and a sandbox kept outside the call, and `cwd` is the folder
-the run works in (default: an empty private one). \*\*Both lift the isolation as far as
-they say\*\*: a settings file, or the `.claude/settings.json` of `cwd` (loaded by
+the run works in (default: an empty private one). **Both lift the isolation as far as
+they say**: a settings file, or the `.claude/settings.json` of `cwd` (loaded by
 `--setting-sources project`, with its `CLAUDE.md`), can add hooks that run
 commands, an `env` block (API keys included), an `apiKeyHelper`, and permission
 rules wider than `allowed_tools`, and their hooks see the prompt. What holds whatever

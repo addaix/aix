@@ -280,8 +280,8 @@
           <section id="module-aix.config">
 <span id="aix-config"></span><h1>aix.config<a class="headerlink" href="#module-aix.config" title="Link to this heading">¶</a></h1>
 <p>Central configuration for AIX (single source of truth for defaults).</p>
-<p>This module is the SSOT for *what model (and related parameters) each AIX
-function uses by default*. Instead of scattering hardcoded <code class="docutils literal notranslate"><span class="pre">DFLT_*</span></code> constants
+<p>This module is the SSOT for <em>what model (and related parameters) each AIX
+function uses by default</em>. Instead of scattering hardcoded <code class="docutils literal notranslate"><span class="pre">DFLT_*</span></code> constants
 across modules, every function resolves its defaults from a single, layered
 configuration.</p>
 <p>Resolution layers, highest precedence first:</p>
@@ -297,8 +297,8 @@ scopes an override to a <code class="docutils literal notranslate"><span class="
 (override the path with the <code class="docutils literal notranslate"><span class="pre">AIX_CONFIG_FILE</span></code> environment variable).</p></li>
 <li><p><strong>Shipped defaults</strong> – the dataclass field defaults below.</p></li>
 </ol>
-<p>The schema is a set of frozen dataclasses (immutable). A module-level *active
-config* pointer holds the currently resolved <a class="reference internal" href="#aix.config.AixConfig" title="aix.config.AixConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">AixConfig</span></code></a>; <a class="reference internal" href="#aix.config.configure" title="aix.config.configure"><code class="xref py py-func docutils literal notranslate"><span class="pre">configure()</span></code></a>
+<p>The schema is a set of frozen dataclasses (immutable). A module-level <em>active
+config</em> pointer holds the currently resolved <a class="reference internal" href="#aix.config.AixConfig" title="aix.config.AixConfig"><code class="xref py py-class docutils literal notranslate"><span class="pre">AixConfig</span></code></a>; <a class="reference internal" href="#aix.config.configure" title="aix.config.configure"><code class="xref py py-func docutils literal notranslate"><span class="pre">configure()</span></code></a>
 and <a class="reference internal" href="#aix.config.using" title="aix.config.using"><code class="xref py py-func docutils literal notranslate"><span class="pre">using()</span></code></a> swap that pointer rather than mutating in place (<code class="docutils literal notranslate"><span class="pre">using</span></code> swaps a
 context-local overlay, so concurrent <code class="docutils literal notranslate"><span class="pre">with</span></code> blocks in different threads or asyncio
 tasks are isolated).</p>
@@ -689,7 +689,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=2f474013"></script>
+</div><script src="../_static/documentation_options.js?v=682b009b"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

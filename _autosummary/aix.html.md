@@ -1739,8 +1739,12 @@ A model alias (`"fast"`, `"best"`, a configured one) is resolved first, so
 the model actually called is the one checked. A `claude-cli/...` model needs
 no key, only the `claude` CLI on the PATH (`RuntimeError` otherwise).
 
-Returns `True` when a key is available, or when the model is local and
-needs none (`is_keyless()`, e.g. `ollama/...`).
+A model of a provider that LiteLLM knows and `PROVIDER_ENV_VARS` does not list
+(`azure/...`, `bedrock/...`, `fireworks_ai/...`) passes: AIX cannot name the
+variables it needs (some take several, or none), so a missing one shows in the call.
+
+Returns `True` when a key is available, when the model is local and needs
+none (`is_keyless()`, e.g. `ollama/...`), or when the check is LiteLLM’s.
 
 ### Examples
 
@@ -1748,6 +1752,8 @@ needs none (`is_keyless()`, e.g. `ollama/...`).
 >>> check_requirements("gpt-4o", api_key="sk-explicit")
 True
 >>> check_requirements("ollama/mistral")
+True
+>>> check_requirements("azure/my-deployment")  # left to LiteLLM
 True
 ```
 

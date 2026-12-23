@@ -1,4 +1,4 @@
-> built 2026-12-21 20:39 UTC from 265f683 (master) · aix 0.0.89. Details: build_info.json
+> built 2026-12-23 17:48 UTC from 5f894d1 (master) · aix 0.0.90. Details: build_info.json
 
 # index.html.md
 
@@ -207,7 +207,7 @@ Get a key at: https://platform.openai.com/api-keys
 | Google Gemini  | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | https://aistudio.google.com/apikey          |
 | OpenRouter     | `OPENROUTER_API_KEY`                   | https://openrouter.ai/keys                  |
 | Mistral        | `MISTRAL_API_KEY`                      | https://console.mistral.ai/api-keys/        |
-| Cohere         | `COHERE_API_KEY`                       | https://dashboard.cohere.com/api-keys       |
+| Cohere         | `COHERE_API_KEY` (or `CO_API_KEY`)     | https://dashboard.cohere.com/api-keys       |
 | Groq           | `GROQ_API_KEY`                         | https://console.groq.com/keys               |
 | DeepSeek       | `DEEPSEEK_API_KEY`                     | https://platform.deepseek.com/api_keys      |
 | xAI            | `XAI_API_KEY`                          | https://console.x.ai/                       |
@@ -2610,8 +2610,12 @@ A model alias (`"fast"`, `"best"`, a configured one) is resolved first, so
 the model actually called is the one checked. A `claude-cli/...` model needs
 no key, only the `claude` CLI on the PATH (`RuntimeError` otherwise).
 
-Returns `True` when a key is available, or when the model is local and
-needs none (`is_keyless()`, e.g. `ollama/...`).
+A model of a provider that LiteLLM knows and `PROVIDER_ENV_VARS` does not list
+(`azure/...`, `bedrock/...`, `fireworks_ai/...`) passes: AIX cannot name the
+variables it needs (some take several, or none), so a missing one shows in the call.
+
+Returns `True` when a key is available, when the model is local and needs
+none (`is_keyless()`, e.g. `ollama/...`), or when the check is LiteLLM’s.
 
 ### Examples
 
@@ -2619,6 +2623,8 @@ needs none (`is_keyless()`, e.g. `ollama/...`).
 >>> check_requirements("gpt-4o", api_key="sk-explicit")
 True
 >>> check_requirements("ollama/mistral")
+True
+>>> check_requirements("azure/my-deployment")  # left to LiteLLM
 True
 ```
 
@@ -4095,8 +4101,8 @@ block keeps the scope for its lifetime.
 
 Central configuration for AIX (single source of truth for defaults).
 
-This module is the SSOT for \*what model (and related parameters) each AIX
-function uses by default\*. Instead of scattering hardcoded `DFLT_*` constants
+This module is the SSOT for *what model (and related parameters) each AIX
+function uses by default*. Instead of scattering hardcoded `DFLT_*` constants
 across modules, every function resolves its defaults from a single, layered
 configuration.
 
@@ -4113,8 +4119,8 @@ Resolution layers, highest precedence first:
    (override the path with the `AIX_CONFIG_FILE` environment variable).
 5. **Shipped defaults** – the dataclass field defaults below.
 
-The schema is a set of frozen dataclasses (immutable). A module-level \*active
-config\* pointer holds the currently resolved [`AixConfig`](_autosummary/aix.config.html.md#aix.config.AixConfig); [`configure()`](_autosummary/aix.config.html.md#aix.config.configure)
+The schema is a set of frozen dataclasses (immutable). A module-level *active
+config* pointer holds the currently resolved [`AixConfig`](_autosummary/aix.config.html.md#aix.config.AixConfig); [`configure()`](_autosummary/aix.config.html.md#aix.config.configure)
 and [`using()`](_autosummary/aix.config.html.md#aix.config.using) swap that pointer rather than mutating in place (`using` swaps a
 context-local overlay, so concurrent `with` blocks in different threads or asyncio
 tasks are isolated).
@@ -6520,8 +6526,8 @@ starts.
 `append_system` is added to the CLI’s own system prompt (`system` replaces it).
 `settings` (a settings file’s path, or its JSON) is passed through `--settings`,
 for permission rules and a sandbox kept outside the call, and `cwd` is the folder
-the run works in (default: an empty private one). \*\*Both lift the isolation as far as
-they say\*\*: a settings file, or the `.claude/settings.json` of `cwd` (loaded by
+the run works in (default: an empty private one). **Both lift the isolation as far as
+they say**: a settings file, or the `.claude/settings.json` of `cwd` (loaded by
 `--setting-sources project`, with its `CLAUDE.md`), can add hooks that run
 commands, an `env` block (API keys included), an `apiKeyHelper`, and permission
 rules wider than `allowed_tools`, and their hooks see the prompt. What holds whatever
@@ -6815,8 +6821,12 @@ A model alias (`"fast"`, `"best"`, a configured one) is resolved first, so
 the model actually called is the one checked. A `claude-cli/...` model needs
 no key, only the `claude` CLI on the PATH (`RuntimeError` otherwise).
 
-Returns `True` when a key is available, or when the model is local and
-needs none ([`is_keyless()`](_autosummary/aix.credentials.html.md#aix.credentials.is_keyless), e.g. `ollama/...`).
+A model of a provider that LiteLLM knows and `PROVIDER_ENV_VARS` does not list
+(`azure/...`, `bedrock/...`, `fireworks_ai/...`) passes: AIX cannot name the
+variables it needs (some take several, or none), so a missing one shows in the call.
+
+Returns `True` when a key is available, when the model is local and needs
+none ([`is_keyless()`](_autosummary/aix.credentials.html.md#aix.credentials.is_keyless), e.g. `ollama/...`), or when the check is LiteLLM’s.
 
 ### Examples
 
@@ -6824,6 +6834,8 @@ needs none ([`is_keyless()`](_autosummary/aix.credentials.html.md#aix.credential
 >>> check_requirements("gpt-4o", api_key="sk-explicit")
 True
 >>> check_requirements("ollama/mistral")
+True
+>>> check_requirements("azure/my-deployment")  # left to LiteLLM
 True
 ```
 
@@ -9121,18 +9133,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-21 20:39 UTC** from commit 265f683 on branch master, for **aix 0.0.89** (from pyproject.toml).
+This documentation was built on **2026-12-23 17:48 UTC** from commit 5f894d1 on branch master, for **aix 0.0.90** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.89) is behind the latest release on PyPI (0.0.90): `pip install aix` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 265f6836ee4d3ac271da655e9e6710292ae95dea |
+| Commit              | 5f894d19ca9863da832d246f4193220b367889bd |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9143,15 +9153,15 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 50893595967                                                                   |
+| Run          | 51397593530                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 265f6836ee4d3ac271da655e9e6710292ae95dea (in the history of the built commit) |
+| Event commit | 5f894d19ca9863da832d246f4193220b367889bd (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -9170,14 +9180,14 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.90, newer than the documented version (0.0.89).
+Latest release: 0.0.90, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 265f6836ee4d3ac271da655e9e6710292ae95dea
-pip install "epythet==0.2.26"
+git checkout 5f894d19ca9863da832d246f4193220b367889bd
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

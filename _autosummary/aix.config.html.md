@@ -2,8 +2,8 @@
 
 Central configuration for AIX (single source of truth for defaults).
 
-This module is the SSOT for \*what model (and related parameters) each AIX
-function uses by default\*. Instead of scattering hardcoded `DFLT_*` constants
+This module is the SSOT for *what model (and related parameters) each AIX
+function uses by default*. Instead of scattering hardcoded `DFLT_*` constants
 across modules, every function resolves its defaults from a single, layered
 configuration.
 
@@ -20,8 +20,8 @@ Resolution layers, highest precedence first:
    (override the path with the `AIX_CONFIG_FILE` environment variable).
 5. **Shipped defaults** – the dataclass field defaults below.
 
-The schema is a set of frozen dataclasses (immutable). A module-level \*active
-config\* pointer holds the currently resolved [`AixConfig`](#aix.config.AixConfig); [`configure()`](#aix.config.configure)
+The schema is a set of frozen dataclasses (immutable). A module-level *active
+config* pointer holds the currently resolved [`AixConfig`](#aix.config.AixConfig); [`configure()`](#aix.config.configure)
 and [`using()`](#aix.config.using) swap that pointer rather than mutating in place (`using` swaps a
 context-local overlay, so concurrent `with` blocks in different threads or asyncio
 tasks are isolated).
