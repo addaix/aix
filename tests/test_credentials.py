@@ -233,3 +233,47 @@ class TestCheckRequirementsResolvesAliases:
         monkeypatch.setattr(aix.claude_cli.shutil, "which", lambda name: None)
         with pytest.raises(RuntimeError, match="Claude Code CLI"):
             check_requirements("claude-cli/haiku")
+
+
+class TestProvidersOutsideTheKeyTable:
+    """A provider AIX has no key names for is LiteLLM's to check."""
+
+    @pytest.mark.parametrize(
+        "model",
+        [
+            "azure/my-deployment",
+            "bedrock/anthropic.claude-3-haiku-20240307-v1:0",
+            "deepgram/nova-2",
+            "fireworks_ai/some-model",
+        ],
+    )
+    def test_check_requirements_lets_the_model_through(self, model, no_keys):
+        assert check_requirements(model) is True
+
+    @patch.object(_aix_chat, "_litellm_completion")
+    def test_chat_leaves_the_key_to_litellm(self, mock_completion, no_keys):
+        resp = Mock()
+        resp.choices = [Mock()]
+        resp.choices[0].message = Mock()
+        resp.choices[0].message.content = "hi"
+        mock_completion.return_value = resp
+        assert _aix_chat.chat("hi", model="azure/my-deployment") == "hi"
+        assert "api_key" not in mock_completion.call_args[1]
+
+    def test_an_unknown_model_still_raises(self, no_keys):
+        with pytest.raises(MissingCredentialError, match="could not be determined"):
+            check_requirements("no-such-model")
+
+
+@pytest.mark.parametrize("name", ["COHERE_API_KEY", "CO_API_KEY"])
+@pytest.mark.parametrize("model", ["cohere/command-r", "cohere_chat/command-r"])
+def test_cohere_keys_are_found_for_embedding_and_chat_models(
+    model, name, no_keys, monkeypatch
+):
+    monkeypatch.delenv("COHERE_API_KEY", raising=False)
+    monkeypatch.delenv("CO_API_KEY", raising=False)
+    with pytest.raises(MissingCredentialError, match="COHERE_API_KEY"):
+        check_requirements(model)
+    monkeypatch.setenv(name, "made-up-key")
+    assert resolve_api_key(model) == "made-up-key"
+    assert check_requirements(model) is True
