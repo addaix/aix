@@ -206,7 +206,7 @@ Get a key at: https://platform.openai.com/api-keys
 | Google Gemini | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | https://aistudio.google.com/apikey |
 | OpenRouter | `OPENROUTER_API_KEY` | https://openrouter.ai/keys |
 | Mistral | `MISTRAL_API_KEY` | https://console.mistral.ai/api-keys/ |
-| Cohere | `COHERE_API_KEY` | https://dashboard.cohere.com/api-keys |
+| Cohere | `COHERE_API_KEY` (or `CO_API_KEY`) | https://dashboard.cohere.com/api-keys |
 | Groq | `GROQ_API_KEY` | https://console.groq.com/keys |
 | DeepSeek | `DEEPSEEK_API_KEY` | https://platform.deepseek.com/api_keys |
 | xAI | `XAI_API_KEY` | https://console.x.ai/ |

@@ -459,9 +459,9 @@ def check_requirements(
     the model actually called is the one checked. A ``claude-cli/...`` model needs
     no key, only the ``claude`` CLI on the PATH (``RuntimeError`` otherwise).
 
-    A provider LiteLLM knows but :data:`PROVIDER_ENV_VARS` does not list (Azure,
-    Bedrock, Deepgram, Fireworks...) passes: AIX cannot name the variables it needs
-    (some take several, or none), so LiteLLM looks for them and reports a missing one.
+    A model of a provider that LiteLLM knows and :data:`PROVIDER_ENV_VARS` does not list
+    (``azure/...``, ``bedrock/...``, ``fireworks_ai/...``) passes: AIX cannot name the
+    variables it needs (some take several, or none), so a missing one shows in the call.
 
     Returns ``True`` when a key is available, when the model is local and needs
     none (:func:`is_keyless`, e.g. ``ollama/...``), or when the check is LiteLLM's.
@@ -486,9 +486,7 @@ def check_requirements(
         return True
     provider = infer_provider(model_or_provider)
     if provider is not None and not provider_env_vars(provider):
-        return (
-            True  # not in the key table: LiteLLM finds the key, or says what is missing
-        )
+        return True  # not in the key table: the key is LiteLLM's to find
     raise MissingCredentialError(model_or_provider, provider=provider)
 
 
