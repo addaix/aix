@@ -82,7 +82,9 @@ PROVIDER_ENV_VARS: dict[str, Union[str, list[str]]] = {
     "google": ["GOOGLE_API_KEY", "GEMINI_API_KEY"],
     "openrouter": "OPENROUTER_API_KEY",
     "mistral": "MISTRAL_API_KEY",
-    "cohere": "COHERE_API_KEY",
+    # LiteLLM reads either name, and files Cohere's chat models under "cohere_chat".
+    "cohere": ["COHERE_API_KEY", "CO_API_KEY"],
+    "cohere_chat": ["COHERE_API_KEY", "CO_API_KEY"],
     "groq": "GROQ_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
     "xai": "XAI_API_KEY",
@@ -104,6 +106,7 @@ PROVIDER_CONSOLE_URLS: dict[str, str] = {
     "openrouter": "https://openrouter.ai/keys",
     "mistral": "https://console.mistral.ai/api-keys/",
     "cohere": "https://dashboard.cohere.com/api-keys",
+    "cohere_chat": "https://dashboard.cohere.com/api-keys",
     "groq": "https://console.groq.com/keys",
     "deepseek": "https://platform.deepseek.com/api_keys",
     "xai": "https://console.x.ai/",
@@ -456,13 +459,19 @@ def check_requirements(
     the model actually called is the one checked. A ``claude-cli/...`` model needs
     no key, only the ``claude`` CLI on the PATH (``RuntimeError`` otherwise).
 
-    Returns ``True`` when a key is available, or when the model is local and
-    needs none (:func:`is_keyless`, e.g. ``ollama/...``).
+    A model of a provider that LiteLLM knows and :data:`PROVIDER_ENV_VARS` does not list
+    (``azure/...``, ``bedrock/...``, ``fireworks_ai/...``) passes: AIX cannot name the
+    variables it needs (some take several, or none), so a missing one shows in the call.
+
+    Returns ``True`` when a key is available, when the model is local and needs
+    none (:func:`is_keyless`, e.g. ``ollama/...``), or when the check is LiteLLM's.
 
     Examples:
         >>> check_requirements("gpt-4o", api_key="sk-explicit")
         True
         >>> check_requirements("ollama/mistral")
+        True
+        >>> check_requirements("azure/my-deployment")  # left to LiteLLM
         True
     """
     from aix.claude_cli import check_claude_cli, is_claude_cli_model
@@ -475,7 +484,10 @@ def check_requirements(
         return True
     if resolve_api_key(model_or_provider, api_key=api_key) is not None:
         return True
-    raise MissingCredentialError(model_or_provider)
+    provider = infer_provider(model_or_provider)
+    if provider is not None and not provider_env_vars(provider):
+        return True  # not in the key table: the key is LiteLLM's to find
+    raise MissingCredentialError(model_or_provider, provider=provider)
 
 
 def requires_credentials(default_model: Callable[[], Optional[str]]):
