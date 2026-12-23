@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.91] - 2026-12-23
+
+- check_requirements passes providers outside its key table; Cohere's two key names ([#142](https://github.com/addaix/aix/pull/142))
+
 ## [0.0.90] - 2026-12-21
 
 - plan_env: drop ANTHROPIC_ORGANIZATION_ID, CLAUDE_CODE_API_BASE_URL, CLAUDE_CODE_HFI_BEARER_TOKEN; say why the other [#140](https://github.com/addaix/aix/issues/140) names are kept ([#141](https://github.com/addaix/aix/pull/141))
