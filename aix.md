@@ -1,4 +1,4 @@
-> built 2026-12-23 17:48 UTC from 5f894d1 (master) · aix 0.0.90. Details: build_info.json
+> built 2026-12-25 20:09 UTC from 073b913 (master) · aix 0.0.91. Details: build_info.json
 
 # index.html.md
 
@@ -6576,15 +6576,17 @@ given, `claude` is looked up on this process’s `PATH`, as the agent run does.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, runner=None)
+### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, claude='claude', runner=None)
 
 Run `messages` through `claude -p` and return an [`aix.chat.Completion`](_autosummary/aix.html.md#aix.Completion).
 
 `model` is `"claude-cli/<name>"` (`haiku`, `sonnet`, `opus` or a full id).
 `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the model’s
 reasoning budget through `--effort`; any other value raises `ValueError` before
-the CLI starts. `runner` is the `subprocess.run` seam (default: looked up at
-call time).
+the CLI starts. `claude` names the CLI to run, as in [`claude_cli_login()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_login): give
+both the same one (and the login check no `env` of its own), so that the login
+checked is the login used. `runner` is the
+`subprocess.run` seam (default: looked up at call time).
 
 A CLI error
 (`is_error`, or a `terminal_reason` other than `completed`) raises `RuntimeError`.
@@ -6610,7 +6612,8 @@ its first call (a plan token is reported as present, not checked as valid). A
 console API login, a cloud provider, no login, a missing `claude`
 or one that does not answer within `timeout` are all refused. `plan` is the
 subscription type when the CLI says it (not for a plan token), else `None`. Never
-returns the login itself. `runner` is the `subprocess.run` seam.
+returns the login itself. `claude` names the CLI to ask: a command on the PATH, or a
+path. `runner` is the `subprocess.run` seam.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -9133,16 +9136,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 17:48 UTC** from commit 5f894d1 on branch master, for **aix 0.0.90** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:09 UTC** from commit 073b913 on branch master, for **aix 0.0.91** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.91) is behind the latest release on PyPI (0.0.92): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5f894d19ca9863da832d246f4193220b367889bd |
+| Commit              | 073b913ba1e66aa88cd720ee10ef111b8b371cc2 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9153,9 +9158,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 51397593530                                                                   |
+| Run          | 51841103894                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 5f894d19ca9863da832d246f4193220b367889bd (in the history of the built commit) |
+| Event commit | 073b913ba1e66aa88cd720ee10ef111b8b371cc2 (in the history of the built commit) |
 
 ## Tools
 
@@ -9180,13 +9185,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.90, the same as the documented version.
+Latest release: 0.0.92, newer than the documented version (0.0.91).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 5f894d19ca9863da832d246f4193220b367889bd
+git checkout 073b913ba1e66aa88cd720ee10ef111b8b371cc2
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

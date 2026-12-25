@@ -301,15 +301,17 @@ given, `claude` is looked up on this process’s `PATH`, as the agent run does.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, runner=None)
+### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, claude='claude', runner=None)
 
 Run `messages` through `claude -p` and return an [`aix.chat.Completion`](aix.html.md#aix.Completion).
 
 `model` is `"claude-cli/<name>"` (`haiku`, `sonnet`, `opus` or a full id).
 `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the model’s
 reasoning budget through `--effort`; any other value raises `ValueError` before
-the CLI starts. `runner` is the `subprocess.run` seam (default: looked up at
-call time).
+the CLI starts. `claude` names the CLI to run, as in [`claude_cli_login()`](#aix.claude_cli.claude_cli_login): give
+both the same one (and the login check no `env` of its own), so that the login
+checked is the login used. `runner` is the
+`subprocess.run` seam (default: looked up at call time).
 
 A CLI error
 (`is_error`, or a `terminal_reason` other than `completed`) raises `RuntimeError`.
@@ -335,7 +337,8 @@ its first call (a plan token is reported as present, not checked as valid). A
 console API login, a cloud provider, no login, a missing `claude`
 or one that does not answer within `timeout` are all refused. `plan` is the
 subscription type when the CLI says it (not for a plan token), else `None`. Never
-returns the login itself. `runner` is the `subprocess.run` seam.
+returns the login itself. `claude` names the CLI to ask: a command on the PATH, or a
+path. `runner` is the `subprocess.run` seam.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
