@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.93] - 2026-12-25
+
+- Word timestamps that were asked for are in the result ([#146](https://github.com/addaix/aix/pull/146))
+
 ## [0.0.92] - 2026-12-25
 
 - claude_cli_complete runs the CLI its caller names ([#144](https://github.com/addaix/aix/pull/144))
