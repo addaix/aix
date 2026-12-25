@@ -203,7 +203,10 @@ def _executable(claude: str) -> str:
     >>> os.path.isabs(_executable(os.path.join("bin", "claude")))
     True
     """
-    return os.path.abspath(claude) if os.path.dirname(claude) else claude
+    claude = os.path.expanduser(claude)
+    if not os.path.dirname(claude):
+        return claude
+    return os.path.join(os.getcwd(), claude)  # not abspath: ".." may follow a symlink
 
 
 def claude_cli_login(
@@ -374,7 +377,8 @@ def claude_cli_complete(
     ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's
     reasoning budget through ``--effort``; any other value raises ``ValueError`` before
     the CLI starts. ``claude`` names the CLI to run, as in :func:`claude_cli_login`: give
-    both the same one, so that the login checked is the login used. ``runner`` is the
+    both the same one (and the login check no ``env`` of its own), so that the login
+    checked is the login used. ``runner`` is the
     ``subprocess.run`` seam (default: looked up at call time).
 
     A CLI error
