@@ -60,7 +60,11 @@ def test_the_keys_of_existing_stores_do_not_change():
     text, model = "hello", "text-embedding-3-small"
     key = "348c15e7aeae5262"
     assert text_cache_key(text, model) == key
-    for options in ({"dimensions": None}, {"timeout": 5, "api_key": "k"}, {"max_chars": 9}):
+    for options in (
+        {"dimensions": None},
+        {"timeout": 5, "api_key": "k", "aws_region_name": "x", "max_retries": 0},
+        {"max_chars": 9},
+    ):
         assert text_cache_key(text, model, options=options) == key
 
 
@@ -73,10 +77,29 @@ def test_a_long_text_sent_whole_has_its_own_key(cap):
     assert text_cache_key(text, options={"max_chars": cap}) == whole
 
 
-@pytest.mark.parametrize("option", ["input_type", "task_type"])
+@pytest.mark.parametrize(
+    "option",
+    ["input_type", "task_type", "task", "output_dtype", "encoding_format", "new_one"],
+)
 def test_the_use_a_vector_is_made_for_counts(option):
     a, b = (text_cache_key("hi", options={option: v}) for v in ("query", "document"))
-    assert a != b
+    assert len({a, b, text_cache_key("hi")}) == 3
+
+
+def test_the_order_of_nested_options_does_not_count():
+    a, b = ({"extra_body": {k: 1 for k in order}} for order in ("xy", "yx"))
+    assert text_cache_key("hi", options=a) == text_cache_key("hi", options=b)
+
+
+def test_an_answer_with_a_vector_missing_is_not_stored(use):
+    def backend(*, input, **kwargs):
+        return type("Response", (), {"data": [{"embedding": [1.0]}]})()
+
+    use(backend)
+    cache = {}
+    with pytest.raises(ValueError, match="1 vectors for 2 texts"):
+        cached_embeddings(["a", "bb"], cache=cache)
+    assert cache == {}
 
 
 def test_the_batches_before_a_failure_are_kept(use):

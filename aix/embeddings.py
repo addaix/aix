@@ -448,27 +448,46 @@ def batched_embeddings(
             batch = [truncate_segment(s, max_chars=max_chars) for s in batch]
         if on_batch is not None:
             on_batch(i, len(batch))
-        yield from embeddings(batch, model=model, **kwargs)
+        vectors = list(embeddings(batch, model=model, **kwargs))
+        if len(vectors) != len(batch):  # which text has none cannot be told
+            raise ValueError(
+                f"The provider returned {len(vectors)} vectors for {len(batch)} texts"
+            )
+        yield from vectors
 
 
-#: Embedding options that change the vector of a text, so its cache key too.
-VECTOR_OPTIONS = ("dimensions", "input_type", "task_type")
+#: Options that say how the request is made (credentials, address, retries, logging).
+#: Every other option may change the vector of a text, so it is in the cache key: one
+#: that is not known here costs a new request, never a vector made for something else.
+REQUEST_OPTIONS = frozenset(
+    """
+    api_key api_base base_url api_version api_type organization region_name
+    timeout request_timeout max_retries num_retries retry_policy retry_strategy
+    client shared_session ssl_verify headers extra_headers
+    user metadata tags caching cache ttl logger_fn verbose no-log
+    """.split()
+)
+#: The same, by prefix.
+REQUEST_OPTION_PREFIXES = ("aws_", "azure_", "vertex_", "litellm_")
 
 
-def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, str]:
+def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, Any]:
     """The part of ``options`` that belongs in the cache key of ``text``.
 
     ``max_chars`` counts only when it makes ``text`` another text than the default cap
     does, so short texts keep one key whatever the cap.
     """
     relevant = {
-        name: str(options[name])
-        for name in VECTOR_OPTIONS
-        if options.get(name) is not None
+        name: value
+        for name, value in options.items()
+        if value is not None
+        and name != "max_chars"
+        and name not in REQUEST_OPTIONS
+        and not name.startswith(REQUEST_OPTION_PREFIXES)
     }
     sent = truncate_segment(text, max_chars=options.get("max_chars", DFLT_MAX_CHARS))
     if sent != truncate_segment(text):
-        relevant["chars"] = str(len(sent))
+        relevant["max_chars"] = len(sent)
     return relevant
 
 
@@ -483,9 +502,9 @@ def text_cache_key(
 
     Uses SHA-1 over a normalized form: ``model + "\\x00" + text``. ``model=None``
     is treated as the default (so cached entries are stable across runs). ``options``
-    are the keyword arguments of the embedding call: those in :data:`VECTOR_OPTIONS`,
-    and a ``max_chars`` that cuts ``text`` elsewhere than the default does, are put in
-    front of that form. The others (``api_key``, ``timeout``...) do not count.
+    are the keyword arguments of the embedding call. They are put in front of that form,
+    except those that only say how the request is made (:data:`REQUEST_OPTIONS`) and a
+    ``max_chars`` that leaves ``text`` as the default does.
 
     >>> text_cache_key("hello") == text_cache_key("hello")
     True
@@ -501,7 +520,7 @@ def text_cache_key(
     m = _resolve_model(model or _get_config().embeddings.model)
     form = m + "\x00" + text
     if relevant := _key_options(text, options or {}):
-        form = json.dumps(relevant, sort_keys=True) + "\x00" + form
+        form = json.dumps(relevant, sort_keys=True, default=repr) + "\x00" + form
     return hashlib.sha1(form.encode("utf-8")).hexdigest()[:hash_len]
 
 

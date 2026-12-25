@@ -28,6 +28,7 @@ from collections.abc import Iterable
 from typing import Union, Any
 from pathlib import Path
 import base64
+import warnings
 from io import BytesIO
 
 from aix.calllog import logged as _logged
@@ -535,7 +536,8 @@ def create_variation(
         size: Output image size. LiteLLM accepts it, but versions up to 1.105 at
             least do not send it: check the size of what comes back
         n: Number of variations to generate. A provider that answers with fewer (LiteLLM
-            does not send ``n`` either) is asked again until there are ``n``
+            does not send ``n`` either) is asked again. When one of those requests fails
+            or gives nothing, the images received so far are returned, with a warning
         **kwargs: Additional provider-specific parameters
 
     Returns:
@@ -581,8 +583,16 @@ def create_variation(
 
     images = []
     while len(images) < n:
-        response = image_variation(**params, n=n - len(images))
-        if not response.data:
+        try:
+            response = image_variation(**params, n=n - len(images))
+            if not response.data:
+                raise RuntimeError("The provider returned no image")
+        except Exception as error:
+            if not images:
+                raise
+            warnings.warn(
+                f"{len(images)} of {n} variations were made: {error}", stacklevel=2
+            )
             break
         for img_data in response.data:
             images.append(

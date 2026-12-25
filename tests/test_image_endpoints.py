@@ -58,9 +58,17 @@ def test_variations_are_asked_for_until_there_are_n(backend, png, answers, asked
     assert [call.kwargs["n"] for call in calls] == asked
 
 
-def test_an_empty_answer_ends_the_variations(backend, png):
-    backend.image_variation.side_effect = [_answer(1), _answer(0)]
-    assert len(create_variation(png, n=3)) == 1
+@pytest.mark.parametrize("then", [_answer(0), ValueError("quota")])
+def test_variations_already_made_are_returned(backend, png, then):
+    backend.image_variation.side_effect = [_answer(1), then]
+    with pytest.warns(UserWarning, match="1 of 3 variations"):
+        assert len(create_variation(png, n=3)) == 1
+
+
+def test_no_variation_at_all_is_an_error(backend, png):
+    backend.image_variation.side_effect = [_answer(0)]
+    with pytest.raises(RuntimeError, match="no image"):
+        create_variation(png)
 
 
 # ----- the quality setting --------------------------------------------------- #
