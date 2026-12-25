@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.92] - 2026-12-25
+
+- claude_cli_complete runs the CLI its caller names ([#144](https://github.com/addaix/aix/pull/144))
+
 ## [0.0.91] - 2026-12-23
 
 - check_requirements passes providers outside its key table; Cohere's two key names ([#142](https://github.com/addaix/aix/pull/142))
