@@ -298,6 +298,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">aix.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_config</span> <span class="k">as</span> <span class="n">_get_config</span>
+
 
 <div class="viewcode-block" id="GeneratedVideo">
 <a class="viewcode-back" href="../../_autosummary/aix.video.html#aix.GeneratedVideo">[docs]</a>
@@ -474,8 +476,12 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        GeneratedVideo object</span>
 
+<span class="sd">    The provider is the configured ``video.provider`` (one of :data:`VIDEO_PROVIDERS`).</span>
+
 <span class="sd">    Raises:</span>
-<span class="sd">        NotImplementedError: If no video provider is configured</span>
+<span class="sd">        NotImplementedError: If no video provider is configured, or the configured one</span>
+<span class="sd">            is not implemented yet</span>
+<span class="sd">        ValueError: If the configured provider is not a known one</span>
 <span class="sd">        ImportError: If required provider SDK is not installed</span>
 
 <span class="sd">    Examples:</span>
@@ -494,8 +500,23 @@
 <span class="sd">        ...     duration=4</span>
 <span class="sd">        ... )  # doctest: +SKIP</span>
 <span class="sd">    """</span>
-    <span class="c1"># This is a placeholder implementation</span>
-    <span class="c1"># In practice, you would integrate with specific providers</span>
+    <span class="n">provider</span> <span class="o">=</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">video</span><span class="o">.</span><span class="n">provider</span>
+    <span class="k">if</span> <span class="n">provider</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">provider</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VIDEO_PROVIDERS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Unknown video.provider </span><span class="si">{</span><span class="n">provider</span><span class="si">!r}</span><span class="s2">: one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">VIDEO_PROVIDERS</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="n">options</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+            <span class="n">resolution</span><span class="o">=</span><span class="n">resolution</span><span class="p">,</span>
+            <span class="n">fps</span><span class="o">=</span><span class="n">fps</span><span class="p">,</span>
+            <span class="n">aspect_ratio</span><span class="o">=</span><span class="n">aspect_ratio</span><span class="p">,</span>
+            <span class="n">style</span><span class="o">=</span><span class="n">style</span><span class="p">,</span>
+            <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+            <span class="n">api_key</span><span class="o">=</span><span class="n">api_key</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">given</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">options</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">VIDEO_PROVIDERS</span><span class="p">[</span><span class="n">provider</span><span class="p">](</span><span class="n">prompt</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="n">duration</span><span class="p">,</span> <span class="o">**</span><span class="n">given</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
 
     <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
         <span class="s2">"Video generation requires additional provider configuration. "</span>
@@ -692,6 +713,14 @@
 
 
 
+<span class="c1">#: The function behind each value of the ``video.provider`` setting.</span>
+<span class="n">VIDEO_PROVIDERS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"runway"</span><span class="p">:</span> <span class="n">generate_video_runway</span><span class="p">,</span>
+    <span class="s2">"pika"</span><span class="p">:</span> <span class="n">generate_video_pika</span><span class="p">,</span>
+    <span class="s2">"stable-diffusion"</span><span class="p">:</span> <span class="n">generate_video_stable_diffusion</span><span class="p">,</span>
+<span class="p">}</span>
+
+
 <span class="c1"># Utility functions</span>
 
 
@@ -793,7 +822,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e1daee16"></script>
+</div><script src="../../_static/documentation_options.js?v=a0b9dbc0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -31,6 +31,11 @@ Image to video:
 ... )
 ```
 
+### Module Attributes
+
+| [`VIDEO_PROVIDERS`](#aix.video.VIDEO_PROVIDERS)   | The function behind each value of the `video.provider` setting.   |
+|--------------------------------------------------------------------|-------------------------------------------------------------------|
+
 ### Functions
 
 | [`animate_image`](#aix.video.animate_image)(image_path[, prompt, model, ...])    | Animate a static image into a video.                        |
@@ -102,6 +107,10 @@ Wait for video generation to complete (for async operations).
   * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – If generation fails
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### aix.video.VIDEO_PROVIDERS *= {'pika': <function generate_video_pika>, 'runway': <function generate_video_runway>, 'stable-diffusion': <function generate_video_stable_diffusion>}*
+
+The function behind each value of the `video.provider` setting.
 
 ### aix.video.animate_image(image_path, prompt=None, `*`, model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
 
@@ -204,9 +213,16 @@ provider-specific API keys.
   [`GeneratedVideo`](#aix.video.GeneratedVideo)
 * **Returns:**
   GeneratedVideo object
+
+The provider is the configured `video.provider` (one of [`VIDEO_PROVIDERS`](#aix.video.VIDEO_PROVIDERS)).
+
 * **Raises:**
-  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured
+  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured, or the configured one
+        is not implemented yet
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the configured provider is not a known one
   * [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If required provider SDK is not installed
+* **Return type:**
+  [*GeneratedVideo*](#aix.video.GeneratedVideo)
 
 ### Examples
 

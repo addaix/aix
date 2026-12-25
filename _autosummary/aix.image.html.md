@@ -122,8 +122,11 @@ Create variations of an existing image.
 * **Parameters:**
   * **image_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Path to the source image
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.variation_model`)
-  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
+  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size. LiteLLM accepts it, but versions up to 1.105 at
+    least do not send it: check the size of what comes back
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate. A provider that answers with fewer (LiteLLM
+    does not send `n` either) is asked again. When one of those requests fails
+    or gives nothing, the images received so far are returned, with a warning
   * **\*\*kwargs** – Additional provider-specific parameters
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](#aix.image.GeneratedImage)]]
@@ -153,8 +156,9 @@ Edit an existing image based on a prompt.
   * **mask_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Optional path to mask image (transparent areas will be edited)
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.edit_model`)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
-  * **\*\*kwargs** – Additional provider-specific parameters
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of edited images to generate
+  * **\*\*kwargs** – Additional provider-specific parameters (`quality` defaults to
+    the configured `image.quality`)
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](#aix.image.GeneratedImage)]]
 * **Returns:**
@@ -180,7 +184,8 @@ Generate a single image from a text prompt.
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text description of the image to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (e.g., ‘openai/gpt-image-1.5’, ‘openai/gpt-image-1-mini’, ‘stable-diffusion’)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size (e.g., ‘1024x1024’, ‘512x512’, ‘1792x1024’)
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘standard’ or ‘hd’ for DALL-E 3)
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘low’, ‘medium’, ‘high’ or ‘auto’ for the gpt-image
+    models). `None` = configured `image.quality`
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style (‘vivid’ or ‘natural’ for DALL-E 3)
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response (‘url’ or ‘b64_json’). Left out of the
     request when None, since some providers and models (OpenAI’s gpt-image
@@ -229,7 +234,7 @@ Generate multiple images from a text prompt.
   * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of images to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (`None` = configured `image.quality`)
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response, sent only when given
   * **\*\*kwargs** – Additional provider-specific parameters

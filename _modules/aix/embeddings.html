@@ -295,8 +295,9 @@
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix.config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">get_config</span> <span class="k">as</span> <span class="n">_get_config</span><span class="p">,</span>
@@ -705,7 +706,7 @@
     <span class="n">segments</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
     <span class="o">*</span><span class="p">,</span>
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_BATCH_SIZE</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">max_chars</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="n">DFLT_MAX_CHARS</span><span class="p">,</span>
     <span class="n">on_batch</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
@@ -719,7 +720,8 @@
 <span class="sd">    Args:</span>
 <span class="sd">        segments: Iterable of strings to embed.</span>
 <span class="sd">        model: Embedding model name (default: ``DFLT_EMBEDDING_MODEL``).</span>
-<span class="sd">        batch_size: How many segments per API call.</span>
+<span class="sd">        batch_size: How many segments per API call (default: the configured</span>
+<span class="sd">            ``embeddings.batch_size``).</span>
 <span class="sd">        max_chars: Per-segment character cap to avoid provider token limits</span>
 <span class="sd">            (default ~24K chars, safe for 8K-token embedding models). Pass</span>
 <span class="sd">            ``None`` to disable truncation.</span>
@@ -734,32 +736,94 @@
 <span class="sd">        &gt;&gt;&gt; len(vecs)  # doctest: +SKIP</span>
 <span class="sd">        3</span>
 <span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">batch_size</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">batch_size</span> <span class="o">=</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">embeddings</span><span class="o">.</span><span class="n">batch_size</span>
     <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">batch</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">iter_batches</span><span class="p">(</span><span class="n">segments</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">batch_size</span><span class="p">)):</span>
         <span class="k">if</span> <span class="n">max_chars</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">batch</span> <span class="o">=</span> <span class="p">[</span><span class="n">truncate_segment</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">max_chars</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">batch</span><span class="p">]</span>
         <span class="k">if</span> <span class="n">on_batch</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">on_batch</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">))</span>
-        <span class="k">yield from</span> <span class="n">embeddings</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">vectors</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">embeddings</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">vectors</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>  <span class="c1"># which text has none cannot be told</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"The provider returned </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">vectors</span><span class="p">)</span><span class="si">}</span><span class="s2"> vectors for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span><span class="si">}</span><span class="s2"> texts. "</span>
+                <span class="s2">"A model that makes one vector of a whole request needs batch_size=1"</span>
+            <span class="p">)</span>
+        <span class="k">yield from</span> <span class="n">vectors</span>
+
+
+<span class="c1">#: Options that say how the request is made (credentials, retries, logging). Every other</span>
+<span class="c1">#: option may change the vector of a text, so it is in the cache key: one that is not</span>
+<span class="c1">#: known here costs a new request, never a vector made for something else. ``api_base``</span>
+<span class="c1">#: is one of those: two servers may give one name to different models.</span>
+<span class="n">REQUEST_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    api_key api_version api_type organization region_name</span>
+<span class="sd">    tenant_id client_id client_secret</span>
+<span class="sd">    timeout request_timeout max_retries num_retries retry_policy retry_strategy</span>
+<span class="sd">    client shared_session ssl_verify headers extra_headers</span>
+<span class="sd">    user metadata tags caching cache ttl logger_fn verbose no-log</span>
+<span class="sd">    """</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+<span class="p">)</span>
+<span class="c1">#: The same, by prefix.</span>
+<span class="n">REQUEST_OPTION_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"aws_"</span><span class="p">,</span> <span class="s2">"azure_"</span><span class="p">,</span> <span class="s2">"vertex_"</span><span class="p">,</span> <span class="s2">"litellm_"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_key_options</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The part of ``options`` that belongs in the cache key of ``text``.</span>
+
+<span class="sd">    ``max_chars`` counts only when it makes ``text`` another text than the default cap</span>
+<span class="sd">    does, so short texts keep one key whatever the cap.</span>
+<span class="sd">    """</span>
+    <span class="n">relevant</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">name</span><span class="p">:</span> <span class="n">value</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">options</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="ow">and</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"max_chars"</span>
+        <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">REQUEST_OPTIONS</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">REQUEST_OPTION_PREFIXES</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="n">sent</span> <span class="o">=</span> <span class="n">truncate_segment</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"max_chars"</span><span class="p">,</span> <span class="n">DFLT_MAX_CHARS</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">sent</span> <span class="o">!=</span> <span class="n">truncate_segment</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">relevant</span><span class="p">[</span><span class="s2">"max_chars"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sent</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">relevant</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">text_cache_key</span><span class="p">(</span>
-    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">hash_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">options</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">hash_len</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Stable cache key for ``(text, model)``.</span>
+<span class="w">    </span><span class="sd">"""Stable cache key for ``(text, model)``, and the options that change the vector.</span>
 
 <span class="sd">    Uses SHA-1 over a normalized form: ``model + "\\x00" + text``. ``model=None``</span>
-<span class="sd">    is treated as the default (so cached entries are stable across runs).</span>
+<span class="sd">    is treated as the default (so cached entries are stable across runs). ``options``</span>
+<span class="sd">    are the keyword arguments of the embedding call. They are put in front of that form,</span>
+<span class="sd">    except those that only say how the request is made (:data:`REQUEST_OPTIONS`) and a</span>
+<span class="sd">    ``max_chars`` that leaves ``text`` as the default does.</span>
 
 <span class="sd">    &gt;&gt;&gt; text_cache_key("hello") == text_cache_key("hello")</span>
 <span class="sd">    True</span>
 <span class="sd">    &gt;&gt;&gt; text_cache_key("hello", "text-embedding-3-small") != text_cache_key("hello", "text-embedding-3-large")</span>
 <span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; text_cache_key("hello", options={"dimensions": 256}) != text_cache_key("hello")</span>
+<span class="sd">    True</span>
+<span class="sd">    &gt;&gt;&gt; text_cache_key("hello", options={"timeout": 5}) == text_cache_key("hello")</span>
+<span class="sd">    True</span>
 <span class="sd">    &gt;&gt;&gt; len(text_cache_key("hello"))</span>
 <span class="sd">    16</span>
 <span class="sd">    """</span>
     <span class="n">m</span> <span class="o">=</span> <span class="n">_resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">embeddings</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
-    <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">((</span><span class="n">m</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="o">+</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">h</span><span class="p">[:</span><span class="n">hash_len</span><span class="p">]</span>
+    <span class="n">form</span> <span class="o">=</span> <span class="n">m</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="o">+</span> <span class="n">text</span>
+    <span class="k">if</span> <span class="n">relevant</span> <span class="o">:=</span> <span class="n">_key_options</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">options</span> <span class="ow">or</span> <span class="p">{}):</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">made_with</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">relevant</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">repr</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>  <span class="c1"># keys that JSON does not have, or cannot sort</span>
+            <span class="n">made_with</span> <span class="o">=</span> <span class="nb">repr</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">relevant</span><span class="o">.</span><span class="n">items</span><span class="p">()))</span>
+        <span class="n">form</span> <span class="o">=</span> <span class="n">made_with</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\x00</span><span class="s2">"</span> <span class="o">+</span> <span class="n">form</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha1</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="n">hash_len</span><span class="p">]</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">cached_embeddings</span><span class="p">(</span>
@@ -767,7 +831,7 @@
     <span class="o">*</span><span class="p">,</span>
     <span class="n">cache</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]],</span>
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">batch_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_BATCH_SIZE</span><span class="p">,</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">on_batch</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">on_hit</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
@@ -790,7 +854,9 @@
 <span class="sd">        segments: Iterable of strings to embed.</span>
 <span class="sd">        cache: A MutableMapping[str, Sequence[float]] used as persistent store.</span>
 <span class="sd">        model: Embedding model name (default: ``DFLT_EMBEDDING_MODEL``).</span>
-<span class="sd">        batch_size: Batch size for cache misses.</span>
+<span class="sd">        batch_size: Batch size for cache misses (default: the configured</span>
+<span class="sd">            ``embeddings.batch_size``). Each batch is written to ``cache`` as it</span>
+<span class="sd">            arrives, so a failure keeps the batches before it.</span>
 <span class="sd">        on_batch: Optional progress callback ``(batch_index, batch_size) -&gt; None``.</span>
 <span class="sd">        on_hit: Optional callback fired once per cache hit (gets the cache key).</span>
 <span class="sd">        **kwargs: Forwarded to :func:`embeddings`.</span>
@@ -811,7 +877,7 @@
     <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">[]</span>
 
-    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">text_cache_key</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">model</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">segments_list</span><span class="p">]</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="n">text_cache_key</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="n">kwargs</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">segments_list</span><span class="p">]</span>
     <span class="n">result</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">n</span>
     <span class="n">miss_texts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">miss_indices</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
@@ -828,14 +894,12 @@
             <span class="n">result</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">vec</span>
 
     <span class="k">if</span> <span class="n">miss_texts</span><span class="p">:</span>
-        <span class="n">new_vecs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span>
-            <span class="n">batched_embeddings</span><span class="p">(</span>
-                <span class="n">miss_texts</span><span class="p">,</span>
-                <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-                <span class="n">batch_size</span><span class="o">=</span><span class="n">batch_size</span><span class="p">,</span>
-                <span class="n">on_batch</span><span class="o">=</span><span class="n">on_batch</span><span class="p">,</span>
-                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-            <span class="p">)</span>
+        <span class="n">new_vecs</span> <span class="o">=</span> <span class="n">batched_embeddings</span><span class="p">(</span>
+            <span class="n">miss_texts</span><span class="p">,</span>
+            <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+            <span class="n">batch_size</span><span class="o">=</span><span class="n">batch_size</span><span class="p">,</span>
+            <span class="n">on_batch</span><span class="o">=</span><span class="n">on_batch</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">for</span> <span class="n">idx</span><span class="p">,</span> <span class="n">vec</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">miss_indices</span><span class="p">,</span> <span class="n">new_vecs</span><span class="p">):</span>
             <span class="n">cache</span><span class="p">[</span><span class="n">keys</span><span class="p">[</span><span class="n">idx</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">vec</span><span class="p">)</span>  <span class="c1"># ensure pickling-friendly plain list</span>
@@ -871,7 +935,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e1daee16"></script>
+</div><script src="../../_static/documentation_options.js?v=a0b9dbc0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

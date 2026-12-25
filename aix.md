@@ -1,4 +1,4 @@
-> built 2026-12-25 20:18 UTC from 0ec7032 (master) · aix 0.0.92. Details: build_info.json
+> built 2026-12-25 20:25 UTC from 67aa898 (master) · aix 0.0.94. Details: build_info.json
 
 # index.html.md
 
@@ -2940,8 +2940,11 @@ Create variations of an existing image.
 * **Parameters:**
   * **image_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Path to the source image
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.variation_model`)
-  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
+  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size. LiteLLM accepts it, but versions up to 1.105 at
+    least do not send it: check the size of what comes back
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate. A provider that answers with fewer (LiteLLM
+    does not send `n` either) is asked again. When one of those requests fails
+    or gives nothing, the images received so far are returned, with a warning
   * **\*\*kwargs** – Additional provider-specific parameters
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage)]]
@@ -3053,8 +3056,9 @@ Edit an existing image based on a prompt.
   * **mask_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Optional path to mask image (transparent areas will be edited)
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.edit_model`)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
-  * **\*\*kwargs** – Additional provider-specific parameters
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of edited images to generate
+  * **\*\*kwargs** – Additional provider-specific parameters (`quality` defaults to
+    the configured `image.quality`)
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage)]]
 * **Returns:**
@@ -3245,7 +3249,8 @@ Generate a single image from a text prompt.
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text description of the image to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (e.g., ‘openai/gpt-image-1.5’, ‘openai/gpt-image-1-mini’, ‘stable-diffusion’)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size (e.g., ‘1024x1024’, ‘512x512’, ‘1792x1024’)
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘standard’ or ‘hd’ for DALL-E 3)
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘low’, ‘medium’, ‘high’ or ‘auto’ for the gpt-image
+    models). `None` = configured `image.quality`
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style (‘vivid’ or ‘natural’ for DALL-E 3)
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response (‘url’ or ‘b64_json’). Left out of the
     request when None, since some providers and models (OpenAI’s gpt-image
@@ -3294,7 +3299,7 @@ Generate multiple images from a text prompt.
   * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of images to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (`None` = configured `image.quality`)
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response, sent only when given
   * **\*\*kwargs** – Additional provider-specific parameters
@@ -3341,9 +3346,16 @@ provider-specific API keys.
   [`GeneratedVideo`](_autosummary/aix.video.html.md#aix.video.GeneratedVideo)
 * **Returns:**
   GeneratedVideo object
+
+The provider is the configured `video.provider` (one of `VIDEO_PROVIDERS`).
+
 * **Raises:**
-  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured
+  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured, or the configured one
+        is not implemented yet
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the configured provider is not a known one
   * [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If required provider SDK is not installed
+* **Return type:**
+  [*GeneratedVideo*](_autosummary/aix.video.html.md#aix.video.GeneratedVideo)
 
 ### Examples
 
@@ -7157,8 +7169,11 @@ Create variations of an existing image.
 * **Parameters:**
   * **image_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Path to the source image
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.variation_model`)
-  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
+  * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size. LiteLLM accepts it, but versions up to 1.105 at
+    least do not send it: check the size of what comes back
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate. A provider that answers with fewer (LiteLLM
+    does not send `n` either) is asked again. When one of those requests fails
+    or gives nothing, the images received so far are returned, with a warning
   * **\*\*kwargs** – Additional provider-specific parameters
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage)]]
@@ -7188,8 +7203,9 @@ Edit an existing image based on a prompt.
   * **mask_path** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]) – Optional path to mask image (transparent areas will be edited)
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (`None` = configured `image.edit_model`)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Output image size
-  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of variations to generate
-  * **\*\*kwargs** – Additional provider-specific parameters
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of edited images to generate
+  * **\*\*kwargs** – Additional provider-specific parameters (`quality` defaults to
+    the configured `image.quality`)
 * **Return type:**
   [`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`GeneratedImage`](_autosummary/aix.image.html.md#aix.image.GeneratedImage)]]
 * **Returns:**
@@ -7215,7 +7231,8 @@ Generate a single image from a text prompt.
   * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Text description of the image to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use (e.g., ‘openai/gpt-image-1.5’, ‘openai/gpt-image-1-mini’, ‘stable-diffusion’)
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size (e.g., ‘1024x1024’, ‘512x512’, ‘1792x1024’)
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘standard’ or ‘hd’ for DALL-E 3)
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (‘low’, ‘medium’, ‘high’ or ‘auto’ for the gpt-image
+    models). `None` = configured `image.quality`
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style (‘vivid’ or ‘natural’ for DALL-E 3)
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response (‘url’ or ‘b64_json’). Left out of the
     request when None, since some providers and models (OpenAI’s gpt-image
@@ -7264,7 +7281,7 @@ Generate multiple images from a text prompt.
   * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Number of images to generate
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Model to use
   * **size** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image size
-  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality
+  * **quality** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image quality (`None` = configured `image.quality`)
   * **style** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Image style
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Format of response, sent only when given
   * **\*\*kwargs** – Additional provider-specific parameters
@@ -8485,6 +8502,11 @@ Image to video:
 ... )
 ```
 
+### Module Attributes
+
+| [`VIDEO_PROVIDERS`](_autosummary/aix.video.html.md#aix.video.VIDEO_PROVIDERS)   | The function behind each value of the `video.provider` setting.   |
+|--------------------------------------------------------------------|-------------------------------------------------------------------|
+
 ### Functions
 
 | [`animate_image`](_autosummary/aix.video.html.md#aix.video.animate_image)(image_path[, prompt, model, ...])    | Animate a static image into a video.                        |
@@ -8556,6 +8578,10 @@ Wait for video generation to complete (for async operations).
   * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – If generation fails
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### aix.video.VIDEO_PROVIDERS *= {'pika': <function generate_video_pika>, 'runway': <function generate_video_runway>, 'stable-diffusion': <function generate_video_stable_diffusion>}*
+
+The function behind each value of the `video.provider` setting.
 
 ### aix.video.animate_image(image_path, prompt=None, `*`, model=None, duration=3.0, motion_strength=0.5, \*\*kwargs)
 
@@ -8658,9 +8684,16 @@ provider-specific API keys.
   [`GeneratedVideo`](_autosummary/aix.video.html.md#aix.video.GeneratedVideo)
 * **Returns:**
   GeneratedVideo object
+
+The provider is the configured `video.provider` (one of [`VIDEO_PROVIDERS`](_autosummary/aix.video.html.md#aix.video.VIDEO_PROVIDERS)).
+
 * **Raises:**
-  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured
+  * [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – If no video provider is configured, or the configured one
+        is not implemented yet
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – If the configured provider is not a known one
   * [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – If required provider SDK is not installed
+* **Return type:**
+  [*GeneratedVideo*](_autosummary/aix.video.html.md#aix.video.GeneratedVideo)
 
 ### Examples
 
@@ -9155,20 +9188,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 20:18 UTC** from commit 0ec7032 on branch master, for **aix 0.0.92** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:25 UTC** from commit 67aa898 on branch master, for **aix 0.0.94** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install aix` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92 |
+| Commit              | 67aa898de8516d491198b7e1c468809c147273ba |
 | Branch              | master                                   |
-| Tags at this commit | none                                     |
+| Tags at this commit | 0.0.94                                   |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/aix            |
 
@@ -9177,9 +9208,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 51842212775                                                                   |
+| Run          | 51842922425                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92 (in the history of the built commit) |
+| Event commit | ceb5b153423dc6822e782935d7a4e0392d9522d8 (in the history of the built commit) |
 
 ## Tools
 
@@ -9204,13 +9235,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.93, newer than the documented version (0.0.92).
+Latest release: 0.0.94, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92
+git checkout 67aa898de8516d491198b7e1c468809c147273ba
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

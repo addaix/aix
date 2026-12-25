@@ -4,6 +4,12 @@ aix.video
 .. automodule:: aix.video
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      VIDEO_PROVIDERS
+   
    .. rubric:: Functions
 
    .. autosummary::

@@ -304,6 +304,16 @@ implementation depends on available providers.</p>
 <span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#aix.video.VIDEO_PROVIDERS" title="aix.video.VIDEO_PROVIDERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">VIDEO_PROVIDERS</span></code></a></p></td>
+<td><p>The function behind each value of the <code class="docutils literal notranslate"><span class="pre">video.provider</span></code> setting.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -418,6 +428,12 @@ implementation depends on available providers.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="aix.video.VIDEO_PROVIDERS">
+<span class="sig-prename descclassname"><span class="pre">aix.video.</span></span><span class="sig-name descname"><span class="pre">VIDEO_PROVIDERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'pika':</span> <span class="pre">&lt;function</span> <span class="pre">generate_video_pika&gt;,</span> <span class="pre">'runway':</span> <span class="pre">&lt;function</span> <span class="pre">generate_video_runway&gt;,</span> <span class="pre">'stable-diffusion':</span> <span class="pre">&lt;function</span> <span class="pre">generate_video_stable_diffusion&gt;}</span></span><a class="headerlink" href="#aix.video.VIDEO_PROVIDERS" title="Link to this definition">¶</a></dt>
+<dd><p>The function behind each value of the <code class="docutils literal notranslate"><span class="pre">video.provider</span></code> setting.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -546,11 +562,19 @@ the environment / .env / AIX config store (see aix.credentials).</p></li>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>GeneratedVideo object</p>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – If no video provider is configured</p></li>
+</dl>
+<p>The provider is the configured <code class="docutils literal notranslate"><span class="pre">video.provider</span></code> (one of <a class="reference internal" href="#aix.video.VIDEO_PROVIDERS" title="aix.video.VIDEO_PROVIDERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">VIDEO_PROVIDERS</span></code></a>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – If no video provider is configured, or the configured one
+    is not implemented yet</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the configured provider is not a known one</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ImportError" title="(in Python v3.15)"><strong>ImportError</strong></a> – If required provider SDK is not installed</p></li>
 </ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#aix.video.GeneratedVideo" title="aix.video.GeneratedVideo"><em>GeneratedVideo</em></a></p>
 </dd>
 </dl>
 <p class="rubric">Examples</p>
@@ -750,6 +774,7 @@ the environment / .env / AIX config store (see aix.credentials).</p></li>
 <li><a class="reference internal" href="#aix.video.GeneratedVideo.wait_until_complete"><code class="docutils literal notranslate"><span class="pre">GeneratedVideo.wait_until_complete()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#aix.video.VIDEO_PROVIDERS"><code class="docutils literal notranslate"><span class="pre">VIDEO_PROVIDERS</span></code></a></li>
 <li><a class="reference internal" href="#aix.video.animate_image"><code class="docutils literal notranslate"><span class="pre">animate_image()</span></code></a></li>
 <li><a class="reference internal" href="#aix.video.estimate_cost"><code class="docutils literal notranslate"><span class="pre">estimate_cost()</span></code></a></li>
 <li><a class="reference internal" href="#aix.video.extend_video"><code class="docutils literal notranslate"><span class="pre">extend_video()</span></code></a></li>
@@ -770,7 +795,7 @@ the environment / .env / AIX config store (see aix.credentials).</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=e1daee16"></script>
+</div><script src="../_static/documentation_options.js?v=a0b9dbc0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

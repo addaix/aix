@@ -299,6 +299,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Union</span><span class="p">,</span> <span class="n">Any</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">io</span><span class="w"> </span><span class="kn">import</span> <span class="n">BytesIO</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix.calllog</span><span class="w"> </span><span class="kn">import</span> <span class="n">logged</span> <span class="k">as</span> <span class="n">_logged</span>
@@ -307,6 +308,8 @@
 <span class="c1"># LiteLLM is deferred: importing it fetches litellm's model-cost map over</span>
 <span class="c1"># HTTPS, so `import aix` must not do it. See aix/_litellm.py for the rationale.</span>
 <span class="n">_litellm_image_generation</span> <span class="o">=</span> <span class="n">_UNRESOLVED</span>
+<span class="n">_litellm_image_edit</span> <span class="o">=</span> <span class="n">_UNRESOLVED</span>
+<span class="n">_litellm_image_variation</span> <span class="o">=</span> <span class="n">_UNRESOLVED</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_image_generation</span><span class="p">():</span>
@@ -319,6 +322,22 @@
     <span class="k">if</span> <span class="n">_litellm_image_generation</span> <span class="ow">is</span> <span class="n">_UNRESOLVED</span><span class="p">:</span>
         <span class="n">_litellm_image_generation</span> <span class="o">=</span> <span class="n">_litellm_attr</span><span class="p">(</span><span class="s2">"image_generation"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">_litellm_image_generation</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_image_edit</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Resolve litellm's ``image_edit``, as :func:`_image_generation` does."""</span>
+    <span class="k">global</span> <span class="n">_litellm_image_edit</span>
+    <span class="k">if</span> <span class="n">_litellm_image_edit</span> <span class="ow">is</span> <span class="n">_UNRESOLVED</span><span class="p">:</span>
+        <span class="n">_litellm_image_edit</span> <span class="o">=</span> <span class="n">_litellm_attr</span><span class="p">(</span><span class="s2">"image_edit"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_litellm_image_edit</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_image_variation</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""Resolve litellm's ``image_variation``, as :func:`_image_generation` does."""</span>
+    <span class="k">global</span> <span class="n">_litellm_image_variation</span>
+    <span class="k">if</span> <span class="n">_litellm_image_variation</span> <span class="ow">is</span> <span class="n">_UNRESOLVED</span><span class="p">:</span>
+        <span class="n">_litellm_image_variation</span> <span class="o">=</span> <span class="n">_litellm_attr</span><span class="p">(</span><span class="s2">"image_variation"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_litellm_image_variation</span>
 
 
 <span class="c1"># Try to import PIL for image handling</span>
@@ -347,6 +366,16 @@
 <span class="n">DFLT_IMAGE_SIZE</span> <span class="o">=</span> <span class="n">_ImageConfig</span><span class="p">()</span><span class="o">.</span><span class="n">size</span>
 <span class="n">DFLT_IMAGE_QUALITY</span> <span class="o">=</span> <span class="n">_ImageConfig</span><span class="p">()</span><span class="o">.</span><span class="n">quality</span>
 <span class="n">DFLT_NUM_IMAGES</span> <span class="o">=</span> <span class="n">_ImageConfig</span><span class="p">()</span><span class="o">.</span><span class="n">num_images</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_configured_quality</span><span class="p">():</span>
+<span class="w">    </span><span class="sd">"""The configured ``image.quality``, or ``None`` when there is nothing to send.</span>
+
+<span class="sd">    ``"auto"`` asks for what a model does anyway, and models outside the gpt-image</span>
+<span class="sd">    family reject the word, so it is sent only when a call names it.</span>
+<span class="sd">    """</span>
+    <span class="n">quality</span> <span class="o">=</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">image</span><span class="o">.</span><span class="n">quality</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">quality</span> <span class="o">==</span> <span class="s2">"auto"</span> <span class="k">else</span> <span class="n">quality</span>
 
 
 <div class="viewcode-block" id="GeneratedImage">
@@ -503,7 +532,8 @@
 <span class="sd">        prompt: Text description of the image to generate</span>
 <span class="sd">        model: Model to use (e.g., 'openai/gpt-image-1.5', 'openai/gpt-image-1-mini', 'stable-diffusion')</span>
 <span class="sd">        size: Image size (e.g., '1024x1024', '512x512', '1792x1024')</span>
-<span class="sd">        quality: Image quality ('standard' or 'hd' for DALL-E 3)</span>
+<span class="sd">        quality: Image quality ('low', 'medium', 'high' or 'auto' for the gpt-image</span>
+<span class="sd">            models). ``None`` = configured ``image.quality``</span>
 <span class="sd">        style: Image style ('vivid' or 'natural' for DALL-E 3)</span>
 <span class="sd">        response_format: Format of response ('url' or 'b64_json'). Left out of the</span>
 <span class="sd">            request when None, since some providers and models (OpenAI's gpt-image</span>
@@ -547,6 +577,7 @@
     <span class="n">_img_cfg</span> <span class="o">=</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">image</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">_resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_img_cfg</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
     <span class="n">size</span> <span class="o">=</span> <span class="n">size</span> <span class="ow">or</span> <span class="n">_img_cfg</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">quality</span> <span class="o">=</span> <span class="n">quality</span> <span class="ow">or</span> <span class="n">_configured_quality</span><span class="p">()</span>
 
     <span class="c1"># Build parameters</span>
     <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
@@ -610,7 +641,7 @@
 <span class="sd">        n: Number of images to generate</span>
 <span class="sd">        model: Model to use</span>
 <span class="sd">        size: Image size</span>
-<span class="sd">        quality: Image quality</span>
+<span class="sd">        quality: Image quality (``None`` = configured ``image.quality``)</span>
 <span class="sd">        style: Image style</span>
 <span class="sd">        response_format: Format of response, sent only when given</span>
 <span class="sd">        **kwargs: Additional provider-specific parameters</span>
@@ -639,6 +670,7 @@
     <span class="n">_img_cfg</span> <span class="o">=</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">image</span>
     <span class="n">model</span> <span class="o">=</span> <span class="n">_resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_img_cfg</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
     <span class="n">size</span> <span class="o">=</span> <span class="n">size</span> <span class="ow">or</span> <span class="n">_img_cfg</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">quality</span> <span class="o">=</span> <span class="n">quality</span> <span class="ow">or</span> <span class="n">_configured_quality</span><span class="p">()</span>
     <span class="n">n</span> <span class="o">=</span> <span class="n">n</span> <span class="ow">or</span> <span class="n">_img_cfg</span><span class="o">.</span><span class="n">num_images</span>
 
     <span class="c1"># Build parameters</span>
@@ -707,8 +739,9 @@
 <span class="sd">        mask_path: Optional path to mask image (transparent areas will be edited)</span>
 <span class="sd">        model: Model to use (``None`` = configured ``image.edit_model``)</span>
 <span class="sd">        size: Output image size</span>
-<span class="sd">        n: Number of variations to generate</span>
-<span class="sd">        **kwargs: Additional provider-specific parameters</span>
+<span class="sd">        n: Number of edited images to generate</span>
+<span class="sd">        **kwargs: Additional provider-specific parameters (``quality`` defaults to</span>
+<span class="sd">            the configured ``image.quality``)</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        GeneratedImage or list of GeneratedImage objects</span>
@@ -722,11 +755,11 @@
 <span class="sd">        ... )  # doctest: +SKIP</span>
 <span class="sd">        &gt;&gt;&gt; edited.save("edited_photo.png")  # doctest: +SKIP</span>
 <span class="sd">    """</span>
-    <span class="n">image_generation</span> <span class="o">=</span> <span class="n">_image_generation</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">image_generation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">image_edit</span> <span class="o">=</span> <span class="n">_image_edit</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">image_edit</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-            <span class="s2">"LiteLLM is required for image editing. "</span>
-            <span class="s2">"Install it with: pip install litellm"</span>
+            <span class="s2">"A LiteLLM that has image_edit is required for image editing. "</span>
+            <span class="s2">"Install it with: pip install -U litellm"</span>
         <span class="p">)</span>
 
     <span class="c1"># Read image file</span>
@@ -751,6 +784,8 @@
         <span class="n">params</span><span class="p">[</span><span class="s2">"mask"</span><span class="p">]</span> <span class="o">=</span> <span class="n">mask_data</span>
     <span class="k">if</span> <span class="n">size</span><span class="p">:</span>
         <span class="n">params</span><span class="p">[</span><span class="s2">"size"</span><span class="p">]</span> <span class="o">=</span> <span class="n">size</span>
+    <span class="k">if</span> <span class="n">quality</span> <span class="o">:=</span> <span class="n">_configured_quality</span><span class="p">():</span>
+        <span class="n">params</span><span class="p">[</span><span class="s2">"quality"</span><span class="p">]</span> <span class="o">=</span> <span class="n">quality</span>
 
     <span class="c1"># Resolve and inject the API key (explicit arg &gt; env/.env &gt; config store).</span>
     <span class="n">resolved_key</span> <span class="o">=</span> <span class="n">_resolve_api_key</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span> <span class="n">api_key</span><span class="o">=</span><span class="n">api_key</span><span class="p">)</span>
@@ -759,8 +794,7 @@
 
     <span class="n">params</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
-    <span class="c1"># Call LiteLLM (using custom_llm_provider for edits)</span>
-    <span class="n">response</span> <span class="o">=</span> <span class="n">image_generation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">image_edit</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
 
     <span class="c1"># Extract images</span>
     <span class="n">images</span> <span class="o">=</span> <span class="p">[]</span>
@@ -796,8 +830,11 @@
 <span class="sd">    Args:</span>
 <span class="sd">        image_path: Path to the source image</span>
 <span class="sd">        model: Model to use (``None`` = configured ``image.variation_model``)</span>
-<span class="sd">        size: Output image size</span>
-<span class="sd">        n: Number of variations to generate</span>
+<span class="sd">        size: Output image size. LiteLLM accepts it, but versions up to 1.105 at</span>
+<span class="sd">            least do not send it: check the size of what comes back</span>
+<span class="sd">        n: Number of variations to generate. A provider that answers with fewer (LiteLLM</span>
+<span class="sd">            does not send ``n`` either) is asked again. When one of those requests fails</span>
+<span class="sd">            or gives nothing, the images received so far are returned, with a warning</span>
 <span class="sd">        **kwargs: Additional provider-specific parameters</span>
 
 <span class="sd">    Returns:</span>
@@ -813,11 +850,11 @@
 <span class="sd">        &gt;&gt;&gt; for i, var in enumerate(variations):  # doctest: +SKIP</span>
 <span class="sd">        ...     var.save(f"variation_{i}.png")</span>
 <span class="sd">    """</span>
-    <span class="n">image_generation</span> <span class="o">=</span> <span class="n">_image_generation</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">image_generation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">image_variation</span> <span class="o">=</span> <span class="n">_image_variation</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">image_variation</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
-            <span class="s2">"LiteLLM is required for image variations. "</span>
-            <span class="s2">"Install it with: pip install litellm"</span>
+            <span class="s2">"A LiteLLM that has image_variation is required for image variations. "</span>
+            <span class="s2">"Install it with: pip install -U litellm"</span>
         <span class="p">)</span>
 
     <span class="c1"># Read image file</span>
@@ -827,8 +864,8 @@
     <span class="c1"># Build parameters</span>
     <span class="n">params</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">"model"</span><span class="p">:</span> <span class="n">_resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">image</span><span class="o">.</span><span class="n">variation_model</span><span class="p">),</span>
-        <span class="s2">"image"</span><span class="p">:</span> <span class="n">image_data</span><span class="p">,</span>
-        <span class="s2">"n"</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span>
+        <span class="c1"># with its name: the upload's content type is guessed from the extension</span>
+        <span class="s2">"image"</span><span class="p">:</span> <span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">image_path</span><span class="p">)</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">image_data</span><span class="p">),</span>
     <span class="p">}</span>
 
     <span class="k">if</span> <span class="n">size</span><span class="p">:</span>
@@ -841,19 +878,27 @@
 
     <span class="n">params</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
-    <span class="c1"># Call LiteLLM</span>
-    <span class="n">response</span> <span class="o">=</span> <span class="n">image_generation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
-
-    <span class="c1"># Extract images</span>
     <span class="n">images</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="k">for</span> <span class="n">img_data</span> <span class="ow">in</span> <span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="p">:</span>
-        <span class="n">images</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-            <span class="n">GeneratedImage</span><span class="p">(</span>
-                <span class="n">url</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">img_data</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-                <span class="n">b64_json</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">img_data</span><span class="p">,</span> <span class="s2">"b64_json"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
-                <span class="n">model</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span>
+    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">images</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="n">image_variation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">images</span><span class="p">))</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The provider returned no image"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">images</span><span class="p">:</span>
+                <span class="k">raise</span>
+            <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">images</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> variations were made: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span>
             <span class="p">)</span>
-        <span class="p">)</span>
+            <span class="k">break</span>
+        <span class="k">for</span> <span class="n">img_data</span> <span class="ow">in</span> <span class="n">response</span><span class="o">.</span><span class="n">data</span><span class="p">:</span>
+            <span class="n">images</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">GeneratedImage</span><span class="p">(</span>
+                    <span class="n">url</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">img_data</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                    <span class="n">b64_json</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">img_data</span><span class="p">,</span> <span class="s2">"b64_json"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+                    <span class="n">model</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
 
     <span class="k">return</span> <span class="n">images</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="n">images</span></div>
 
@@ -885,7 +930,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=e1daee16"></script>
+</div><script src="../../_static/documentation_options.js?v=a0b9dbc0"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
