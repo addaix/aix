@@ -27,6 +27,8 @@ from typing import Union
 from pathlib import Path
 import time
 
+from aix.config import get_config as _get_config
+
 
 class GeneratedVideo:
     """Wrapper for generated videos.
@@ -189,8 +191,12 @@ def generate_video(
     Returns:
         GeneratedVideo object
 
+    The provider is the configured ``video.provider`` (one of :data:`VIDEO_PROVIDERS`).
+
     Raises:
-        NotImplementedError: If no video provider is configured
+        NotImplementedError: If no video provider is configured, or the configured one
+            is not implemented yet
+        ValueError: If the configured provider is not a known one
         ImportError: If required provider SDK is not installed
 
     Examples:
@@ -209,8 +215,23 @@ def generate_video(
         ...     duration=4
         ... )  # doctest: +SKIP
     """
-    # This is a placeholder implementation
-    # In practice, you would integrate with specific providers
+    provider = _get_config().video.provider
+    if provider:
+        if provider not in VIDEO_PROVIDERS:
+            raise ValueError(
+                f"Unknown video.provider {provider!r}: one of {sorted(VIDEO_PROVIDERS)}"
+            )
+        options = dict(
+            model=model,
+            resolution=resolution,
+            fps=fps,
+            aspect_ratio=aspect_ratio,
+            style=style,
+            seed=seed,
+            api_key=api_key,
+        )
+        given = {name: value for name, value in options.items() if value is not None}
+        return VIDEO_PROVIDERS[provider](prompt, duration=duration, **given, **kwargs)
 
     raise NotImplementedError(
         "Video generation requires additional provider configuration. "
@@ -386,6 +407,14 @@ def generate_video_stable_diffusion(
         "Stable Diffusion Video integration coming soon. "
         "Install: pip install diffusers torch"
     )
+
+
+#: The function behind each value of the ``video.provider`` setting.
+VIDEO_PROVIDERS = {
+    "runway": generate_video_runway,
+    "pika": generate_video_pika,
+    "stable-diffusion": generate_video_stable_diffusion,
+}
 
 
 # Utility functions

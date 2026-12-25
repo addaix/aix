@@ -190,8 +190,14 @@ class TestGenerateImages:
         assert call_kwargs["n"] >= 1
 
 
+@pytest.fixture
+def mock_image_gen(call):
+    """A stand-in for the litellm function behind ``call`` (``"edit"``, ``"variation"``)."""
+    with patch(f"aix.image._litellm_image_{call}") as mock:
+        yield mock
+
+
 @pytest.mark.parametrize("call", ["edit", "variation"])
-@patch("aix.image._litellm_image_generation")
 def test_edit_and_variation_resolve_aliases(mock_image_gen, call, tmp_path):
     """The preflight resolves aliases, so the request must use the same model."""
     import aix
@@ -213,7 +219,6 @@ def test_edit_and_variation_resolve_aliases(mock_image_gen, call, tmp_path):
 
 
 @pytest.mark.parametrize("call", ["edit", "variation"])
-@patch("aix.image._litellm_image_generation")
 def test_edit_and_variation_models_come_from_config(mock_image_gen, call, tmp_path):
     """Issue #62: the default model is config.image.*_model, not a literal."""
     import aix

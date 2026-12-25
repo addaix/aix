@@ -2,6 +2,7 @@
 
 import pytest
 from unittest.mock import Mock, patch
+import aix
 from aix.video import (
     GeneratedVideo,
     generate_video,
@@ -131,3 +132,23 @@ class TestEstimateCost:
         cost_long = estimate_cost(duration=10, provider="runway")
 
         assert cost_long["runway"] > cost_short["runway"]
+
+
+def test_the_configured_video_provider_is_used():
+    seen = {}
+
+    def runway(prompt, **kwargs):
+        seen.update(kwargs, prompt=prompt)
+        return "a video"
+
+    with patch.dict("aix.video.VIDEO_PROVIDERS", runway=runway):
+        with aix.using(video_provider="runway"):
+            assert aix.generate_video("a cat", duration=2, seed=1) == "a video"
+    assert (seen["prompt"], seen["duration"], seen["seed"]) == ("a cat", 2, 1)
+    assert "style" not in seen
+    with aix.using(video_provider="pika"):
+        with pytest.raises(NotImplementedError, match="Pika"):
+            aix.generate_video("a cat")
+    with aix.using(video_provider="nobody"):
+        with pytest.raises(ValueError, match="nobody.*runway"):
+            aix.generate_video("a cat")
