@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.94] - 2026-12-25
+
+- Image edits and variations use their own endpoints; cache keys and settings count ([#145](https://github.com/addaix/aix/pull/145))
+
 ## [0.0.93] - 2026-12-25
 
 - Word timestamps that were asked for are in the result ([#146](https://github.com/addaix/aix/pull/146))
