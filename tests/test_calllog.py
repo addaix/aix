@@ -409,3 +409,19 @@ def test_a_first_send_of_none_starts_the_stream():
     assert s.send(None) == 1
     s.close()
     assert closed == [True] and [r.ok for r in records] == [True]
+
+
+def test_the_log_file_names_the_error_and_a_logger_gets_it_whole(tmp_path, monkeypatch):
+    path = tmp_path / "calls.jsonl"
+
+    def boom(**kw):
+        raise RuntimeError(f"cannot read: {kw['messages'][0]['content']}")
+
+    monkeypatch.setattr(chat_module, "_completion", lambda: boom)
+    records = []
+    for logger in (aix.jsonl_logger(path), records.append):
+        with pytest.raises(RuntimeError):
+            aix.chat("secret prompt", model="openai/gpt-4o-mini", on_call=logger)
+    line = json.loads(path.read_text())
+    assert (line["ok"], line["error"]) == (False, "RuntimeError")
+    assert records[0].error == "RuntimeError: cannot read: secret prompt"

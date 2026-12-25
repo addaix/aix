@@ -124,10 +124,15 @@ def _normalize_prompt(
         # Convert to list if it's an iterable
         messages = list(prompt)
         # Validate structure
-        for msg in messages:
+        for i, msg in enumerate(messages):
             if not isinstance(msg, dict) or "role" not in msg or "content" not in msg:
+                if isinstance(msg, dict):
+                    missing = [k for k in ("role", "content") if k not in msg]
+                    problem = f"has no {' and no '.join(map(repr, missing))}"
+                else:
+                    problem = f"is of type {type(msg).__name__}"
                 raise ValueError(
-                    f"Invalid message format: {msg}. "
+                    f"Invalid message format: message {i} {problem}. "
                     "Messages must be dicts with 'role' and 'content' keys."
                 )
         return messages

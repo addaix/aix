@@ -326,10 +326,8 @@ class TestTranscribeScribedDelegation:
 class TestTranslateAudio:
     """Tests for translate_audio, which had no coverage at all.
 
-    Both branches are worth pinning, and the *fallback* one especially: current
-    litellm releases expose no ``translation`` entry point, so translating
-    really does go through ``transcription(task="translate")``. That made it the
-    live path with nothing asserting it.
+    Current litellm releases expose no ``translation`` entry point, so the live
+    path is the ``openai`` client.
     """
 
     def _litellm_stub(self, **attrs):
@@ -360,18 +358,69 @@ class TestTranslateAudio:
         translation.assert_called_once()
         transcription.assert_not_called()
 
-    def test_falls_back_to_transcription_with_translate_task(self):
-        """The live path today: no ``litellm.translation`` -> transcribe(task='translate')."""
+    def _translate(self, *, answer=None, **kwargs):
+        """Translate through the real ``openai`` client, to a server that is not there."""
         import sys
 
-        transcription = Mock(return_value=Mock(text="hello"))
+        import httpx
+        import openai
+
+        sent = []
+
+        def server(request):
+            sent.append(request)
+            return httpx.Response(200, **(answer or {"json": {"text": "hello"}}))
+
+        real = openai.OpenAI
+
+        def client(**options):
+            transport = httpx.Client(transport=httpx.MockTransport(server))
+            return real(http_client=transport, **options)
+
+        transcription = Mock()
         with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
             with patch.object(_aix_audio, "_litellm_transcription", transcription):
-                out = translate_audio(b"fake_audio", model="whisper-1", api_key="sk-test")
+                with patch.object(openai, "OpenAI", client):
+                    out = translate_audio(b"fake_audio", api_key="sk-test", **kwargs)
+        transcription.assert_not_called()
+        (request,) = sent
+        return out, request
 
+    def test_goes_to_the_translation_endpoint(self):
+        """The live path today: no ``litellm.translation`` -> OpenAI's own endpoint."""
+        out, request = self._translate(model="whisper-1", prompt="Names: Ana.")
         assert out == "hello"
-        transcription.assert_called_once()
-        assert transcription.call_args[1]["task"] == "translate"
+        assert request.url.path == "/v1/audio/translations"
+        assert request.headers["authorization"] == "Bearer sk-test"
+        body = request.read()
+        for part in (b"whisper-1", b"Names: Ana.", b"fake_audio", b'filename="audio.mp3"'):
+            assert part in body
+        assert b"task" not in body
+
+    def test_another_server_with_the_same_api_and_a_plain_text_answer(self):
+        out, request = self._translate(
+            model="openai/whisper-large-v3",
+            api_base="http://local.test/v1",
+            response_format="text",
+            timeout=5,
+            max_retries=0,
+            answer={"text": "hello", "headers": {"content-type": "text/plain"}},
+        )
+        assert out == "hello"
+        assert str(request.url) == "http://local.test/v1/audio/translations"
+        body = request.read()
+        assert b"whisper-large-v3" in body and b"openai/" not in body
+
+    @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
+    def test_refuses_a_model_without_a_translation_endpoint(self, model):
+        import sys
+
+        transcription = Mock()
+        with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
+            with patch.object(_aix_audio, "_litellm_transcription", transcription):
+                with pytest.raises(ValueError, match="no translation endpoint"):
+                    translate_audio(b"fake_audio", model=model, api_key="sk-test")
+        transcription.assert_not_called()
 
     def test_raises_when_litellm_missing(self):
         with patch.object(_aix_audio, "_litellm_transcription", None):

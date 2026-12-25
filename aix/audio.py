@@ -56,6 +56,7 @@ def _speech():
 # Shipped-default constants, kept for backward compatibility. The *active*
 # defaults are resolved from ``aix.config`` at call time (see aix/config.py).
 from aix.credentials import (
+    infer_provider as _infer_provider,
     resolve_api_key as _resolve_api_key,
     requires_credentials as _requires_credentials,
 )
@@ -643,6 +644,51 @@ def transcribe_with_timestamps(
     )
 
 
+#: Arguments that set up the client, by their LiteLLM name and the ``openai`` client's own.
+_CLIENT_OPTIONS = {
+    "api_key": "api_key",
+    "api_base": "base_url",
+    "base_url": "base_url",
+    "organization": "organization",
+    "project": "project",
+    "max_retries": "max_retries",
+    "num_retries": "max_retries",
+}
+
+
+def _openai_translation(*, model: str, client=None, **params):
+    """Send a request to OpenAI's translation endpoint (``/audio/translations``).
+
+    Only for OpenAI models, and servers with OpenAI's API (``model="openai/<name>"`` with
+    ``api_base=``): a transcription elsewhere would come back in the original language.
+    """
+    provider = "openai" if model.startswith("openai/") else _infer_provider(model)
+    if provider != "openai":
+        raise ValueError(
+            f"translate_audio has no translation endpoint for {model!r} "
+            f"(provider: {provider}). Use an OpenAI model such as 'whisper-1', or "
+            "'openai/<name>' with api_base= for a server with OpenAI's API."
+        )
+    options = {
+        ours: params.pop(name)
+        for name, ours in _CLIENT_OPTIONS.items()
+        if params.get(name) is not None
+    }
+    if client is None:
+        try:
+            from openai import OpenAI
+        except ImportError as e:
+            raise ImportError(
+                "The openai package is required for audio translation. "
+                "Install it with: pip install openai"
+            ) from e
+        client = OpenAI(**options)
+    params = {name: value for name, value in params.items() if value is not None}
+    return client.audio.translations.create(
+        model=model.removeprefix("openai/"), **params
+    )
+
+
 @_logged(
     "translate_audio", default_model=lambda: _get_config().audio.transcription_model
 )
@@ -657,13 +703,17 @@ def translate_audio(
 ) -> str:
     """Translate audio from any language to English.
 
-    Note: Currently uses Whisper's translation capability which translates to English.
+    The request goes to OpenAI's translation endpoint. A model of a provider without one
+    raises ``ValueError``, rather than give a text in the original language.
 
     Args:
         audio: Audio file path, file object, or bytes
         model: Translation model (typically 'whisper-1')
-        prompt: Optional text to guide translation
-        **kwargs: Additional provider-specific parameters
+        prompt: Optional text (in English) to guide translation
+        api_key: The provider's key (default: resolved as everywhere in aix)
+        **kwargs: Additional parameters of the request (``response_format``,
+            ``temperature``, ``timeout``...) or of the client (``api_base`` for another
+            server with OpenAI's API, ``max_retries``, or a whole ``client``)
 
     Returns:
         Translated text in English
@@ -712,17 +762,12 @@ def translate_audio(
 
     params.update(kwargs)
 
-    # Note: LiteLLM may have a separate translation function
-    # For now, we use transcription with task='translate'
-    # This depends on provider support
-    try:
+    try:  # LiteLLM may come to have a translation function of its own
         from litellm import translation as _litellm_translation
-
-        response = _litellm_translation(**params)
     except (ImportError, AttributeError):
-        # Fallback: some models support translation via transcription
-        params["task"] = "translate"
-        response = transcription(**params)
+        response = _openai_translation(**params)
+    else:
+        response = _litellm_translation(**params)
 
     if isinstance(response, str):
         return response

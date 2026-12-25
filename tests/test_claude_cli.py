@@ -754,3 +754,66 @@ def test_the_cli_named_by_the_caller_answers_both_the_login_check_and_the_call(
         [{"role": "user", "content": "hi"}], model="claude-cli/haiku", claude=claude
     )
     assert done.text == "from the other one"
+
+
+PRIVATE = "The patient, Mrs Example, was seen on\nMonday; \"no change\" since then."
+
+
+@pytest.mark.parametrize("quoted", [PRIVATE, json.dumps(PRIVATE), repr(PRIVATE), PRIVATE[:30], PRIVATE[9:] + PRIVATE])
+@pytest.mark.parametrize("where", ["stdout", "stderr", "result"])
+def test_an_error_says_what_the_cli_said_without_what_was_sent(monkeypatch, where, quoted):
+    said = f"Cannot handle {quoted}: try again"
+
+    def run(argv, **kw):
+        out = _reply(is_error=True, result=said) if where == "result" else said if where == "stdout" else ""
+        return subprocess.CompletedProcess(argv, 1, stdout=out, stderr=said if where == "stderr" else "")
+
+    monkeypatch.setattr(claude_cli.shutil, "which", lambda _: "/usr/bin/claude")
+    for messages in ([{"role": "user", "content": PRIVATE}],
+                     [{"role": "system", "content": PRIVATE}, {"role": "user", "content": "hi"}]):
+        with pytest.raises(RuntimeError) as caught:
+            claude_cli.claude_cli_complete(messages, model="claude-cli/haiku", runner=run)
+        text = str(caught.value)
+        assert "Cannot handle" in text and "try again" in text and "[...]" in text
+        assert "patient" not in text and "Monday" not in text and len(text) < 500
+
+
+def test_what_the_cli_said_is_cut_after_it_is_cleaned():
+    sent = "word " * 100_000
+    assert claude_cli._said("a" * 290 + "a private text" + "b" * 50, "a private text") == "a" * 290 + "[...]" + "b" * 5
+    assert claude_cli._said(sent + "the end", sent, last=True) == "[...]the end"
+    assert claude_cli._said(None, None, "") == "None"
+
+
+def test_an_agent_stop_does_not_quote_the_prompt(monkeypatch):
+    made, run = _agent(monkeypatch, inits=[TOOLS], system="Look after Mrs Example.",
+                       replies=[{"text": f"refused: {PRIVATE} / Look after Mrs Example.", "over": {"terminal_reason": "refusal"}}])
+    with pytest.raises(claude_cli.AgentStopped) as caught:
+        run(PRIVATE)
+    assert "refused" in str(caught.value) and "Example" not in str(caught.value)
+
+
+@pytest.mark.parametrize("claude, first", [("claude-next", "/opt/bin/claude-next"), ("/x/claude", "/x/claude")])
+def test_the_agent_functions_run_the_cli_they_are_given(monkeypatch, claude, first):
+    asked = []
+
+    def which(name):
+        asked.append(name)
+        return name if os.path.isabs(name) else f"/opt/bin/{name}"
+
+    monkeypatch.setattr(claude_cli.shutil, "which", which)
+    assert claude_cli.check_claude_cli(claude=claude) and asked == [claude]
+    for env, argv0 in ((None, claude), ({"PATH": "/bin"}, first)):
+        argv, _ = claude_cli.claude_cli_agent_command(model="claude-cli/haiku", claude=claude, env=env)
+        assert argv[0] == argv0
+        made, run = _agent(monkeypatch, inits=[TOOLS], claude=claude, env=env, replies=[{"text": "ok"}])
+        run("hi")
+        assert made[0].argv[0] == argv0
+
+
+def test_a_relative_path_to_the_cli_is_kept_from_the_folder_it_runs_in(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    argv, _ = claude_cli.claude_cli_agent_command(model="claude-cli/haiku", claude=os.path.join("bin", "claude"))
+    assert argv[0] == os.path.join(os.getcwd(), "bin", "claude")
+    with pytest.raises(RuntimeError, match="at that path"):
+        claude_cli.check_claude_cli(claude=os.path.join("bin", "claude"))

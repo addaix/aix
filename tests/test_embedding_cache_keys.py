@@ -79,11 +79,31 @@ def test_a_long_text_sent_whole_has_its_own_key(cap):
 
 @pytest.mark.parametrize(
     "option",
-    ["input_type", "task_type", "task", "output_dtype", "api_base", "new_one"],
+    ["input_type", "task_type", "task", "output_dtype", "api_base", "base_url", "new_one"],
 )
 def test_the_use_a_vector_is_made_for_counts(option):
     a, b = (text_cache_key("hi", options={option: v}) for v in ("query", "document"))
     assert len({a, b, text_cache_key("hi")}) == 3
+
+
+@pytest.mark.parametrize("option", ["tenant_id", "client_id", "client_secret"])
+def test_how_the_caller_signs_in_does_not_count(option):
+    assert text_cache_key("hi", options={option: "x"}) == text_cache_key("hi")
+
+
+def test_the_server_of_a_client_counts_and_the_client_does_not():
+    from openai import AzureOpenAI, OpenAI
+
+    def key(client):
+        return text_cache_key("hi", options={"client": client})
+
+    a, b = (OpenAI(api_key="k", base_url=f"http://{name}.test/v1") for name in "ab")
+    assert len({key(a), key(b), text_cache_key("hi")}) == 3
+    assert key(a) == key(OpenAI(api_key="other", base_url="http://a.test/v1/"))
+    azure = AzureOpenAI(api_key="k", api_version="1", azure_endpoint="http://c.test")
+    assert key(azure) not in {key(a), text_cache_key("hi")}
+    default = OpenAI(api_key="k", base_url="https://api.openai.com/v1")
+    assert key(default) == key(object()) == text_cache_key("hi")  # as without a client
 
 
 def test_the_order_of_nested_options_does_not_count():

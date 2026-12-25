@@ -209,6 +209,42 @@ def _executable(claude: str) -> str:
     return os.path.join(os.getcwd(), claude)  # not abspath: ".." may follow a symlink
 
 
+#: How much of what the CLI said goes into an error, and the shortest run of characters
+#: that counts as a quote of what was sent.
+_SAID_CHARS, _QUOTE_CHARS = 300, 12
+
+
+def _said(text: Any, *sent: Optional[str], last: bool = False) -> str:
+    """What the CLI said, for an error message: its first (or ``last``) characters, with
+    every quote of what was ``sent`` to it left out.
+
+    >>> _said("Bad request: my long private text. Try again", "This is my long private text.")
+    'Bad request:[...] Try again'
+    >>> _said("unknown option '--foo'", "hi")
+    "unknown option '--foo'"
+    """
+    text = str(text)
+    text = text[-10 * _SAID_CHARS :] if last else text[: 10 * _SAID_CHARS]
+    n = _QUOTE_CHARS
+    starts: dict[str, list[int]] = {}
+    for i in range(len(text) - n + 1):
+        starts.setdefault(text[i : i + n], []).append(i)
+    quoted = [False] * len(text)
+    for source in filter(None, sent):
+        for form in {source, json.dumps(source)[1:-1], repr(source)[1:-1]}:
+            for i in range(len(form) - n + 1):
+                for at in starts.pop(form[i : i + n], ()):  # marked once is enough
+                    quoted[at : at + n] = [True] * n
+    out = []
+    for i, char in enumerate(text):
+        if not quoted[i]:
+            out.append(char)
+        elif i == 0 or not quoted[i - 1]:
+            out.append("[...]")
+    said = "".join(out)
+    return said[-_SAID_CHARS:] if last else said[:_SAID_CHARS]
+
+
 def claude_cli_login(
     *,
     claude: str = "claude",
@@ -316,11 +352,13 @@ def is_claude_cli_model(model: Optional[str]) -> bool:
     return isinstance(model, str) and model.startswith(CLAUDE_CLI_PREFIX)
 
 
-def check_claude_cli() -> bool:
-    """Raise ``RuntimeError`` with an install hint when ``claude`` is not on PATH."""
-    if shutil.which("claude") is None:
+def check_claude_cli(*, claude: str = "claude") -> bool:
+    """Raise ``RuntimeError`` with an install hint when ``claude`` (a command on the PATH,
+    or a path) is not there to run."""
+    if shutil.which(_executable(claude)) is None:
+        where = "at that path" if os.path.dirname(claude) else "on your PATH"
         raise RuntimeError(
-            "The `claude-cli/` models need the Claude Code CLI (`claude`) on your PATH. "
+            f"The `claude-cli/` models need the Claude Code CLI (`{claude}`) {where}. "
             f"Install it from {CLAUDE_CLI_INSTALL_URL}"
         )
     return True
@@ -423,11 +461,12 @@ def claude_cli_complete(
     except (TypeError, ValueError):
         raise RuntimeError(
             f"`claude -p` returned no JSON (exit {proc.returncode}): "
-            f"{(proc.stderr or proc.stdout or '')[:300]!r}"
+            f"{_said(proc.stderr or proc.stdout or '', stdin, system)!r}"
         ) from None
     if data.get("is_error") or data.get("terminal_reason") not in (None, "completed"):
         raise RuntimeError(
-            f"{model}: {data.get('terminal_reason')} {str(data.get('result'))[:200]!r}"
+            f"{model}: {data.get('terminal_reason')} "
+            f"{_said(data.get('result'), stdin, system)!r}"
         )
     u = data.get("usage") or {}
     prompt = int(u.get("input_tokens") or 0)
@@ -686,6 +725,13 @@ def _agent_env(env: Optional[Mapping[str, str]]) -> dict[str, str]:
     return child_env
 
 
+def _agent_executable(claude: str, env: Optional[Mapping[str, str]]) -> str:
+    """The first word of an agent run's command. With ``env`` given, ``claude`` is found
+    here: ``Popen`` would look on the PATH of ``env``, not of this process."""
+    executable = _executable(claude)
+    return executable if env is None else shutil.which(executable) or executable
+
+
 def agent_message(text: str) -> str:
     """One user message as a line of the CLI's ``stream-json`` input: what an agent run
     reads on stdin, so a prompt starting with ``-`` is never read as a flag."""
@@ -706,6 +752,7 @@ def claude_cli_agent_command(
     max_budget_usd: Optional[float] = None,
     effort: Optional[str] = None,
     env: Optional[Mapping[str, str]] = None,
+    claude: str = "claude",
 ) -> tuple[list[str], dict[str, str]]:
     """The ``argv`` and environment of an agent run, for a caller that starts the process
     itself: detached, with stdin and stdout on files, in a folder of its choosing.
@@ -721,8 +768,9 @@ def claude_cli_agent_command(
     call; ``append_system`` is added to the CLI's system prompt, where ``system``
     replaces it. Run it in an empty folder: ``--setting-sources project`` loads the
     settings, hooks and ``CLAUDE.md`` of the folder it runs in. ``settings`` and the folder
-    lift the isolation as far as they say (see :func:`claude_cli_agent`). With ``env``
-    given, ``claude`` is looked up on this process's ``PATH``, as the agent run does.
+    lift the isolation as far as they say (see :func:`claude_cli_agent`). ``claude`` names
+    the CLI to run, as in :func:`claude_cli_login`. With ``env``
+    given, it is looked up on this process's ``PATH``, as the agent run does.
 
     >>> argv, env = claude_cli_agent_command(model="claude-cli/haiku", env={"PATH": "/bin"})
     >>> os.path.basename(argv[0]), argv[1:4], env["ENABLE_CLAUDEAI_MCP_SERVERS"]
@@ -738,8 +786,7 @@ def claude_cli_agent_command(
         max_turns=int(max_turns), max_budget_usd=max_budget_usd, effort=effort,
         append_system=append_system, settings=settings,
     )  # fmt: skip
-    if env is not None:  # Popen finds argv[0] on the PATH of *env*, not of this process
-        argv[0] = shutil.which("claude") or argv[0]
+    argv[0] = _agent_executable(claude, env)
     return argv, _agent_env(env)
 
 
@@ -818,6 +865,7 @@ def claude_cli_agent(
     settings: Optional[str] = None,
     cwd: Optional[str] = None,
     on_tool_call: Optional[Callable[[dict], None]] = None,
+    claude: str = "claude",
     popen: Optional[Callable[..., Any]] = None,
 ) -> AgentRun:
     """Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.
@@ -852,7 +900,8 @@ def claude_cli_agent(
     servers) only that. A signed-in ``claude`` was measured to need ``HOME``, ``USER``,
     ``LOGNAME``, ``PATH``, ``TMPDIR``, ``LANG``, ``SHELL`` and ``TERM`` (and
     ``CLAUDE_CONFIG_DIR`` when set) on macOS; ``HOME`` and ``PATH`` are the minimum to
-    try elsewhere. ``claude`` itself is found on this process's ``PATH``. The API credential
+    try elsewhere. The CLI itself is found on this process's ``PATH``: ``claude`` names it
+    (a command, or a path), as in :func:`claude_cli_login`. The API credential
     variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is
     added, whatever you pass.
 
@@ -919,10 +968,7 @@ def claude_cli_agent(
             max_budget_usd=max_budget_usd, effort=effort,
             append_system=append_system, settings=settings,
         )  # fmt: skip
-        if (
-            env is not None
-        ):  # Popen finds argv[0] on the PATH of *env*, not of this process
-            argv[0] = shutil.which("claude") or argv[0]
+        argv[0] = _agent_executable(claude, env)
         with open(
             os.path.join(neutral, "stderr.txt"), "w+", encoding="utf-8"
         ) as errors:
@@ -945,7 +991,9 @@ def claude_cli_agent(
             def said() -> str:
                 try:
                     errors.seek(0)
-                    return errors.read()[-300:]
+                    return _said(
+                        errors.read(), prompt, system, append_system, last=True
+                    )
                 except (OSError, ValueError):
                     return ""
 
@@ -1006,8 +1054,9 @@ def claude_cli_agent(
                         or event.get("errors")
                         or event.get("subtype")
                     )
+                    detail = _said(detail, prompt, system, append_system)
                     raise AgentStopped(
-                        f"{model}: {what} stopped ({reason}): {str(detail)[:200]}",
+                        f"{model}: {what} stopped ({reason}): {detail}",
                         reason=reason, run=so_far(event),
                     )  # fmt: skip
                 return event

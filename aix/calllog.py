@@ -7,7 +7,8 @@ have not asked to see it. Three ways to turn it on, from narrowest to widest:
 - per call, a keyword-only callback: ``chat("hi", on_call=print)``;
 - per process or block, ``set_call_logger(fn)`` / ``with call_logger(fn): ...``;
 - from the environment, ``AIX_CALL_LOG=/path/to/calls.jsonl`` writes one JSON line per
-  call with :func:`jsonl_logger` (the prompt and the reply are never recorded).
+  call with :func:`jsonl_logger` (the prompt and the reply are never recorded, and of an
+  error only its type, since a message may quote them; a logger of your own gets it whole).
 
 A logger is any ``fn(record: CallRecord) -> None``. It runs after the call (for a stream,
 when the stream ends), and an exception inside it is swallowed so logging can never break
@@ -73,11 +74,18 @@ class CallRecord:
 
 
 def jsonl_logger(path: str | os.PathLike) -> CallLogger:
-    """A logger that appends one JSON line per call to ``path``."""
+    """A logger that appends one JSON line per call to ``path``.
+
+    ``error`` is the type of the error alone (``"RuntimeError"``): its message may quote
+    what was sent or answered.
+    """
 
     def log(record: CallRecord) -> None:
+        fields = asdict(record)
+        if record.error is not None:
+            fields["error"] = record.error.partition(":")[0]
         with open(path, "a", encoding="utf-8") as f:
-            f.write(json.dumps(asdict(record)) + "\n")
+            f.write(json.dumps(fields) + "\n")
 
     return log
 
