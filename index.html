@@ -899,6 +899,11 @@ store lives in your user app-config folder — never in the repo.</p>
 <span class="k">for</span> <span class="n">segment</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">segments</span><span class="p">:</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">segment</span><span class="p">[</span><span class="s1">'start'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">segment</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
+<span class="c1"># Or word by word</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">transcribe_with_timestamps</span><span class="p">(</span><span class="s2">"lecture.mp3"</span><span class="p">,</span> <span class="n">granularity</span><span class="o">=</span><span class="s2">"word"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">words</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">word</span><span class="p">[</span><span class="s1">'start'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">] </span><span class="si">{</span><span class="n">word</span><span class="p">[</span><span class="s1">'word'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
 <span class="c1"># Translate audio to English</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix</span><span class="w"> </span><span class="kn">import</span> <span class="n">translate_audio</span>
 
@@ -1177,7 +1182,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-25 20:09 UTC from <a href="https://github.com/addaix/aix/commit/073b913ba1e66aa88cd720ee10ef111b8b371cc2">073b913</a> (master) · aix 0.0.91 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-25 20:18 UTC from <a href="https://github.com/addaix/aix/commit/0ec7032aac882706b96b3c1bcfd23e9ae9d46e92">0ec7032</a> (master) · aix 0.0.92 · <a href="about-this-build.html">about this build</a></p>
         </article>
       </div>
       <footer>
@@ -1296,7 +1301,7 @@ resolving — pass those provider-prefixed (<code class="docutils literal notran
       
     </aside>
   </div>
-</div><script src="_static/documentation_options.js?v=c16b74fd"></script>
+</div><script src="_static/documentation_options.js?v=e1daee16"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/furo.js?v=46bd48cc"></script>

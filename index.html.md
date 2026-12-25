@@ -598,6 +598,11 @@ result = transcribe_with_timestamps("lecture.mp3")
 for segment in result.segments:
     print(f"[{segment['start']:.2f}] {segment['text']}")
 
+# Or word by word
+result = transcribe_with_timestamps("lecture.mp3", granularity="word")
+for word in result.words:
+    print(f"[{word['start']:.2f}] {word['word']}")
+
 # Translate audio to English
 from aix import translate_audio
 

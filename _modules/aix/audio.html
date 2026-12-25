@@ -474,6 +474,7 @@
         <span class="n">duration</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">segments</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">words</span><span class="p">:</span> <span class="nb">list</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Initialize transcription result.</span>
 
@@ -483,11 +484,15 @@
 <span class="sd">            duration: Audio duration in seconds</span>
 <span class="sd">            segments: List of transcript segments with timestamps</span>
 <span class="sd">            model: Model used for transcription</span>
+<span class="sd">            words: List of words with timestamps (``word``, ``start``, ``end``, in</span>
+<span class="sd">                seconds), when they were asked for and the model gives them. The</span>
+<span class="sd">                times of a word are missing or ``None`` when the model gives none</span>
 <span class="sd">        """</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">text</span> <span class="o">=</span> <span class="n">text</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">language</span> <span class="o">=</span> <span class="n">language</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">duration</span> <span class="o">=</span> <span class="n">duration</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">segments</span> <span class="o">=</span> <span class="n">segments</span> <span class="ow">or</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">words</span> <span class="o">=</span> <span class="n">words</span> <span class="ow">or</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">model</span> <span class="o">=</span> <span class="n">model</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__str__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -641,7 +646,8 @@
 <span class="sd">        response_format: ``'text'`` (default) → ``str``; ``'srt'``/``'vtt'`` →</span>
 <span class="sd">            subtitle ``str`` (scribed path); else → :class:`TranscriptionResult`.</span>
 <span class="sd">        temperature: Sampling temperature (LiteLLM path).</span>
-<span class="sd">        timestamp_granularities: Timestamp types ('word', 'segment') (LiteLLM path).</span>
+<span class="sd">        timestamp_granularities: Timestamp types ('word', 'segment'). An ``engine``</span>
+<span class="sd">            always gives segments, and is asked for words when 'word' is there.</span>
 <span class="sd">        **kwargs: Additional parameters (forwarded to LiteLLM, or to the scribed</span>
 <span class="sd">            backend — e.g. ``diarize=True``).</span>
 
@@ -662,6 +668,8 @@
 <span class="sd">        ... )  # doctest: +SKIP</span>
 <span class="sd">    """</span>
     <span class="k">if</span> <span class="n">engine</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="s2">"word"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">timestamp_granularities</span> <span class="ow">or</span> <span class="p">()):</span>
+            <span class="n">kwargs</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"word_timestamps"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>  <span class="c1"># scribed's name for it</span>
         <span class="k">return</span> <span class="n">_transcribe_via_scribed</span><span class="p">(</span>
             <span class="n">audio</span><span class="p">,</span>
             <span class="n">engine</span><span class="o">=</span><span class="n">engine</span><span class="p">,</span>
@@ -732,12 +740,23 @@
         <span class="p">}</span>
         <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">transcript</span><span class="o">.</span><span class="n">segments</span>
     <span class="p">]</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"word"</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
+            <span class="s2">"start"</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">start</span><span class="p">,</span>
+            <span class="s2">"end"</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">end</span><span class="p">,</span>
+            <span class="s2">"speaker"</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">speaker</span><span class="p">,</span>
+            <span class="s2">"confidence"</span><span class="p">:</span> <span class="n">w</span><span class="o">.</span><span class="n">confidence</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">transcript</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">,</span> <span class="p">())</span>
+    <span class="p">]</span>
     <span class="k">return</span> <span class="n">TranscriptionResult</span><span class="p">(</span>
         <span class="n">text</span><span class="o">=</span><span class="n">transcript</span><span class="o">.</span><span class="n">text</span><span class="p">,</span>
         <span class="n">language</span><span class="o">=</span><span class="n">transcript</span><span class="o">.</span><span class="n">language</span><span class="p">,</span>
         <span class="n">duration</span><span class="o">=</span><span class="n">transcript</span><span class="o">.</span><span class="n">duration</span><span class="p">,</span>
         <span class="n">segments</span><span class="o">=</span><span class="n">segments</span><span class="p">,</span>
         <span class="n">model</span><span class="o">=</span><span class="sa">f</span><span class="s2">"scribed:</span><span class="si">{</span><span class="n">engine</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">words</span><span class="o">=</span><span class="n">words</span><span class="p">,</span>
     <span class="p">)</span>
 
 
@@ -870,6 +889,7 @@
             <span class="n">duration</span><span class="o">=</span><span class="n">duration</span><span class="p">,</span>
             <span class="n">segments</span><span class="o">=</span><span class="n">segments</span><span class="p">,</span>
             <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+            <span class="n">words</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="s2">"words"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
         <span class="p">)</span>
 
 
@@ -891,7 +911,8 @@
 <span class="sd">        **kwargs: Additional parameters for transcribe()</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        TranscriptionResult with detailed segments</span>
+<span class="sd">        TranscriptionResult with detailed ``segments``, or with ``words`` when</span>
+<span class="sd">        ``granularity="word"``</span>
 
 <span class="sd">    Examples:</span>
 <span class="sd">        &gt;&gt;&gt; from aix.audio import transcribe_with_timestamps</span>
@@ -901,6 +922,11 @@
 <span class="sd">        ...     end = segment['end']</span>
 <span class="sd">        ...     text = segment['text']</span>
 <span class="sd">        ...     print(f"[{start:.2f}-{end:.2f}] {text}")</span>
+<span class="sd">        &gt;&gt;&gt; result = transcribe_with_timestamps(</span>
+<span class="sd">        ...     "lecture.mp3", granularity="word"</span>
+<span class="sd">        ... )  # doctest: +SKIP</span>
+<span class="sd">        &gt;&gt;&gt; for word in result.words:  # doctest: +SKIP</span>
+<span class="sd">        ...     print(f"[{word['start']:.2f}-{word['end']:.2f}] {word['word']}")</span>
 <span class="sd">    """</span>
     <span class="k">return</span> <span class="n">transcribe</span><span class="p">(</span>
         <span class="n">audio</span><span class="p">,</span>
@@ -1028,7 +1054,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=c16b74fd"></script>
+</div><script src="../../_static/documentation_options.js?v=e1daee16"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

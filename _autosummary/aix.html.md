@@ -1318,7 +1318,7 @@ The outcome of [`run_with_tools()`](#aix.run_with_tools).
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
-### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None)
+### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None, words=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3099,7 +3099,8 @@ are unaffected.
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'text'` (default) → `str`; `'srt'`/`'vtt'` →
     subtitle `str` (scribed path); else → [`TranscriptionResult`](#aix.TranscriptionResult).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Sampling temperature (LiteLLM path).
-  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’) (LiteLLM path).
+  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’). An `engine`
+    always gives segments, and is asked for words when ‘word’ is there.
   * **\*\*kwargs** – Additional parameters (forwarded to LiteLLM, or to the scribed
     backend — e.g. `diarize=True`).
 * **Return type:**
@@ -3135,7 +3136,8 @@ Transcribe audio with detailed timestamps.
 * **Return type:**
   [`TranscriptionResult`](aix.audio.html.md#aix.audio.TranscriptionResult)
 * **Returns:**
-  TranscriptionResult with detailed segments
+  TranscriptionResult with detailed `segments`, or with `words` when
+  `granularity="word"`
 
 ### Examples
 
@@ -3147,6 +3149,11 @@ Transcribe audio with detailed timestamps.
 ...     end = segment['end']
 ...     text = segment['text']
 ...     print(f"[{start:.2f}-{end:.2f}] {text}")
+>>> result = transcribe_with_timestamps(
+...     "lecture.mp3", granularity="word"
+... )
+>>> for word in result.words:
+...     print(f"[{word['start']:.2f}-{word['end']:.2f}] {word['word']}")
 ```
 
 ### aix.translate_audio(audio, `*`, model=None, prompt=None, api_key=None, \*\*kwargs)

@@ -1,4 +1,4 @@
-> built 2026-12-25 20:09 UTC from 073b913 (master) · aix 0.0.91. Details: build_info.json
+> built 2026-12-25 20:18 UTC from 0ec7032 (master) · aix 0.0.92. Details: build_info.json
 
 # index.html.md
 
@@ -601,6 +601,11 @@ text = transcribe("spanish_audio.mp3", language="es")
 result = transcribe_with_timestamps("lecture.mp3")
 for segment in result.segments:
     print(f"[{segment['start']:.2f}] {segment['text']}")
+
+# Or word by word
+result = transcribe_with_timestamps("lecture.mp3", granularity="word")
+for word in result.words:
+    print(f"[{word['start']:.2f}] {word['word']}")
 
 # Translate audio to English
 from aix import translate_audio
@@ -2189,7 +2194,7 @@ The outcome of [`run_with_tools()`](_autosummary/aix.html.md#aix.run_with_tools)
 their summed tokens, `calls` every tool call in order, and `messages`
 the whole conversation (to continue it, or to log it).
 
-### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None)
+### *class* aix.TranscriptionResult(text, language=None, duration=None, segments=None, model=None, words=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -3970,7 +3975,8 @@ are unaffected.
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'text'` (default) → `str`; `'srt'`/`'vtt'` →
     subtitle `str` (scribed path); else → [`TranscriptionResult`](_autosummary/aix.html.md#aix.TranscriptionResult).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Sampling temperature (LiteLLM path).
-  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’) (LiteLLM path).
+  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’). An `engine`
+    always gives segments, and is asked for words when ‘word’ is there.
   * **\*\*kwargs** – Additional parameters (forwarded to LiteLLM, or to the scribed
     backend — e.g. `diarize=True`).
 * **Return type:**
@@ -4006,7 +4012,8 @@ Transcribe audio with detailed timestamps.
 * **Return type:**
   [`TranscriptionResult`](_autosummary/aix.audio.html.md#aix.audio.TranscriptionResult)
 * **Returns:**
-  TranscriptionResult with detailed segments
+  TranscriptionResult with detailed `segments`, or with `words` when
+  `granularity="word"`
 
 ### Examples
 
@@ -4018,6 +4025,11 @@ Transcribe audio with detailed timestamps.
 ...     end = segment['end']
 ...     text = segment['text']
 ...     print(f"[{start:.2f}-{end:.2f}] {text}")
+>>> result = transcribe_with_timestamps(
+...     "lecture.mp3", granularity="word"
+... )
+>>> for word in result.words:
+...     print(f"[{word['start']:.2f}-{word['end']:.2f}] {word['word']}")
 ```
 
 ### aix.translate_audio(audio, `*`, model=None, prompt=None, api_key=None, \*\*kwargs)
@@ -5605,7 +5617,7 @@ Save audio to file.
 >>> audio.save("speech.wav")
 ```
 
-### *class* aix.audio.TranscriptionResult(text, language=None, duration=None, segments=None, model=None)
+### *class* aix.audio.TranscriptionResult(text, language=None, duration=None, segments=None, model=None, words=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -5690,7 +5702,8 @@ are unaffected.
   * **response_format** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'text'` (default) → `str`; `'srt'`/`'vtt'` →
     subtitle `str` (scribed path); else → [`TranscriptionResult`](_autosummary/aix.audio.html.md#aix.audio.TranscriptionResult).
   * **temperature** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Sampling temperature (LiteLLM path).
-  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’) (LiteLLM path).
+  * **timestamp_granularities** ([`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]) – Timestamp types (‘word’, ‘segment’). An `engine`
+    always gives segments, and is asked for words when ‘word’ is there.
   * **\*\*kwargs** – Additional parameters (forwarded to LiteLLM, or to the scribed
     backend — e.g. `diarize=True`).
 * **Return type:**
@@ -5726,7 +5739,8 @@ Transcribe audio with detailed timestamps.
 * **Return type:**
   [`TranscriptionResult`](_autosummary/aix.audio.html.md#aix.audio.TranscriptionResult)
 * **Returns:**
-  TranscriptionResult with detailed segments
+  TranscriptionResult with detailed `segments`, or with `words` when
+  `granularity="word"`
 
 ### Examples
 
@@ -5738,6 +5752,11 @@ Transcribe audio with detailed timestamps.
 ...     end = segment['end']
 ...     text = segment['text']
 ...     print(f"[{start:.2f}-{end:.2f}] {text}")
+>>> result = transcribe_with_timestamps(
+...     "lecture.mp3", granularity="word"
+... )
+>>> for word in result.words:
+...     print(f"[{word['start']:.2f}-{word['end']:.2f}] {word['word']}")
 ```
 
 ### aix.audio.translate_audio(audio, `*`, model=None, prompt=None, api_key=None, \*\*kwargs)
@@ -9136,18 +9155,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-25 20:09 UTC** from commit 073b913 on branch master, for **aix 0.0.91** (from pyproject.toml).
+This documentation was built on **2026-12-25 20:18 UTC** from commit 0ec7032 on branch master, for **aix 0.0.92** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.91) is behind the latest release on PyPI (0.0.92): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.92) is behind the latest release on PyPI (0.0.93): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 073b913ba1e66aa88cd720ee10ef111b8b371cc2 |
+| Commit              | 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92 |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9158,9 +9177,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 51841103894                                                                   |
+| Run          | 51842212775                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 073b913ba1e66aa88cd720ee10ef111b8b371cc2 (in the history of the built commit) |
+| Event commit | 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92 (in the history of the built commit) |
 
 ## Tools
 
@@ -9185,13 +9204,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.92, newer than the documented version (0.0.91).
+Latest release: 0.0.93, newer than the documented version (0.0.92).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 073b913ba1e66aa88cd720ee10ef111b8b371cc2
+git checkout 0ec7032aac882706b96b3c1bcfd23e9ae9d46e92
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
