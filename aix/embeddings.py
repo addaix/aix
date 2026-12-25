@@ -451,17 +451,20 @@ def batched_embeddings(
         vectors = list(embeddings(batch, model=model, **kwargs))
         if len(vectors) != len(batch):  # which text has none cannot be told
             raise ValueError(
-                f"The provider returned {len(vectors)} vectors for {len(batch)} texts"
+                f"The provider returned {len(vectors)} vectors for {len(batch)} texts. "
+                "A model that makes one vector of a whole request needs batch_size=1"
             )
         yield from vectors
 
 
-#: Options that say how the request is made (credentials, address, retries, logging).
-#: Every other option may change the vector of a text, so it is in the cache key: one
-#: that is not known here costs a new request, never a vector made for something else.
+#: Options that say how the request is made (credentials, retries, logging). Every other
+#: option may change the vector of a text, so it is in the cache key: one that is not
+#: known here costs a new request, never a vector made for something else. ``api_base``
+#: is one of those: two servers may give one name to different models.
 REQUEST_OPTIONS = frozenset(
     """
-    api_key api_base base_url api_version api_type organization region_name
+    api_key api_version api_type organization region_name
+    tenant_id client_id client_secret
     timeout request_timeout max_retries num_retries retry_policy retry_strategy
     client shared_session ssl_verify headers extra_headers
     user metadata tags caching cache ttl logger_fn verbose no-log
@@ -520,7 +523,11 @@ def text_cache_key(
     m = _resolve_model(model or _get_config().embeddings.model)
     form = m + "\x00" + text
     if relevant := _key_options(text, options or {}):
-        form = json.dumps(relevant, sort_keys=True, default=repr) + "\x00" + form
+        try:
+            made_with = json.dumps(relevant, sort_keys=True, default=repr)
+        except TypeError:  # keys that JSON does not have, or cannot sort
+            made_with = repr(sorted(relevant.items()))
+        form = made_with + "\x00" + form
     return hashlib.sha1(form.encode("utf-8")).hexdigest()[:hash_len]
 
 

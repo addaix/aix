@@ -79,7 +79,7 @@ def test_a_long_text_sent_whole_has_its_own_key(cap):
 
 @pytest.mark.parametrize(
     "option",
-    ["input_type", "task_type", "task", "output_dtype", "encoding_format", "new_one"],
+    ["input_type", "task_type", "task", "output_dtype", "api_base", "new_one"],
 )
 def test_the_use_a_vector_is_made_for_counts(option):
     a, b = (text_cache_key("hi", options={option: v}) for v in ("query", "document"))
@@ -89,6 +89,11 @@ def test_the_use_a_vector_is_made_for_counts(option):
 def test_the_order_of_nested_options_does_not_count():
     a, b = ({"extra_body": {k: 1 for k in order}} for order in ("xy", "yx"))
     assert text_cache_key("hi", options=a) == text_cache_key("hi", options=b)
+
+
+def test_an_option_that_json_cannot_write_still_has_a_key():
+    a, b = ({"extra_body": {1: value, "x": 2}} for value in (1, 2))
+    assert text_cache_key("hi", options=a) != text_cache_key("hi", options=b)
 
 
 def test_an_answer_with_a_vector_missing_is_not_stored(use):
