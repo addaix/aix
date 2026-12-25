@@ -194,6 +194,21 @@ def plan_env(env: Optional[Mapping[str, str]] = None) -> dict[str, str]:
 PLAN_AUTH_METHODS = ("claude.ai", "oauth_token")
 
 
+def _executable(claude: str) -> str:
+    """``claude`` as the child process can find it: a name stays a name (looked up on the
+    PATH), a path becomes absolute, since the CLI is started in another folder.
+
+    >>> _executable("claude")
+    'claude'
+    >>> os.path.isabs(_executable(os.path.join("bin", "claude")))
+    True
+    """
+    claude = os.path.expanduser(claude)
+    if not os.path.dirname(claude):
+        return claude
+    return os.path.join(os.getcwd(), claude)  # not abspath: ".." may follow a symlink
+
+
 def claude_cli_login(
     *,
     claude: str = "claude",
@@ -213,12 +228,13 @@ def claude_cli_login(
     console API login, a cloud provider, no login, a missing ``claude``
     or one that does not answer within ``timeout`` are all refused. ``plan`` is the
     subscription type when the CLI says it (not for a plan token), else ``None``. Never
-    returns the login itself. ``runner`` is the ``subprocess.run`` seam.
+    returns the login itself. ``claude`` names the CLI to ask: a command on the PATH, or a
+    path. ``runner`` is the ``subprocess.run`` seam.
     """
     try:
         with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
             proc = (runner or subprocess.run)(
-                [claude, "auth", "status", "--json"],
+                [_executable(claude), "auth", "status", "--json"],
                 capture_output=True,
                 text=True,
                 env=plan_env(env),
@@ -352,6 +368,7 @@ def claude_cli_complete(
     cwd: Optional[str] = None,
     extra_args: Iterable[str] = (),
     effort: Optional[str] = None,
+    claude: str = "claude",
     runner: Optional[Callable[..., Any]] = None,
 ):
     """Run ``messages`` through ``claude -p`` and return an :class:`aix.chat.Completion`.
@@ -359,8 +376,10 @@ def claude_cli_complete(
     ``model`` is ``"claude-cli/<name>"`` (``haiku``, ``sonnet``, ``opus`` or a full id).
     ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's
     reasoning budget through ``--effort``; any other value raises ``ValueError`` before
-    the CLI starts. ``runner`` is the ``subprocess.run`` seam (default: looked up at
-    call time).
+    the CLI starts. ``claude`` names the CLI to run, as in :func:`claude_cli_login`: give
+    both the same one (and the login check no ``env`` of its own), so that the login
+    checked is the login used. ``runner`` is the
+    ``subprocess.run`` seam (default: looked up at call time).
 
     A CLI error
     (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.
@@ -378,7 +397,7 @@ def claude_cli_complete(
         raise ValueError("Pass the effort once: `effort=`, not also in `extra_args`.")
     system, stdin = _split_messages(messages)
     argv = [
-        "claude", "-p", "--model", name, "--output-format", "json",
+        _executable(claude), "-p", "--model", name, "--output-format", "json",
         "--no-session-persistence", "--tools", "", "--strict-mcp-config",
         "--disable-slash-commands", "--setting-sources", "project",
         *effort_args, *extra_args,

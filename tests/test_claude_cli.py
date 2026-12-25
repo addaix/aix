@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import sys
 
 import pytest
 
@@ -717,3 +718,39 @@ def test_claude_cli_login_refuses_anything_but_a_signed_in_plan(stdout):
     _, run = _status(stdout)
     with pytest.raises(RuntimeError, match="Claude plan"):
         claude_cli_login(runner=run)
+
+
+def test_the_cli_s_path_is_the_one_the_caller_meant(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    here = os.getcwd()
+    given = os.path.join("link", os.pardir, "cl")  # what the system makes of it
+    assert claude_cli._executable(given) == os.path.join(here, given)
+    assert claude_cli._executable(os.path.join(here, given)) == os.path.join(here, given)
+    assert claude_cli._executable("~/bin/cl") == f"{tmp_path / 'home'}/bin/cl"
+    assert claude_cli._executable("claude.cmd") == "claude.cmd"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="starts a script by its shebang line")
+def test_the_cli_named_by_the_caller_answers_both_the_login_check_and_the_call(
+    tmp_path, monkeypatch
+):
+    """A real process is started, from a relative path: the child runs in another folder."""
+    fake = tmp_path / "bin" / "other-claude"
+    fake.parent.mkdir()
+    status = {"loggedIn": True, "authMethod": "claude.ai", "subscriptionType": "max"}
+    fake.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        f"status, reply = {status!r}, {_reply(result='from the other one')!r}\n"
+        "print(json.dumps(status) if sys.argv[1] == 'auth' else reply)\n"
+    )
+    fake.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    claude = os.path.join("bin", "other-claude")
+    assert claude_cli.claude_cli_login(claude=claude)["plan"] == "max"
+    done = claude_cli.claude_cli_complete(
+        [{"role": "user", "content": "hi"}], model="claude-cli/haiku", claude=claude
+    )
+    assert done.text == "from the other one"
