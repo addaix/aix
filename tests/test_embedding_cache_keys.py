@@ -1,0 +1,111 @@
+"""What a stored vector depends on is in its key, and a paid batch is kept."""
+
+import sys
+
+import pytest
+
+import aix
+from aix.embeddings import (
+    DFLT_MAX_CHARS,
+    batched_embeddings,
+    cached_embeddings,
+    text_cache_key,
+)
+
+
+class _Backend:
+    """Answers each text with a vector of ``dimensions`` times its length."""
+
+    def __init__(self, fail_at=None):
+        self.batches, self.fail_at = [], fail_at
+
+    def __call__(self, *, input, dimensions=4, **kwargs):
+        self.batches.append(list(input))
+        if len(self.batches) == self.fail_at:
+            raise RuntimeError("the provider went away")
+        data = [{"embedding": [float(len(text))] * dimensions} for text in input]
+        return type("Response", (), {"data": data})()
+
+
+@pytest.fixture
+def use(monkeypatch):
+    def use(backend):
+        # by the module: ``aix.embeddings`` is the function of that name
+        monkeypatch.setattr(sys.modules["aix.embeddings"], "_litellm_embedding", backend)
+        return backend
+
+    return use
+
+
+def test_the_length_asked_for_is_the_length_returned(use):
+    use(_Backend())
+    cache = {}
+    for dimensions in (None, 2, 3, 2, None):
+        options = {} if dimensions is None else {"dimensions": dimensions}
+        (vec,) = cached_embeddings(["hi"], cache=cache, **options)
+        assert len(vec) == (dimensions or 4)
+    assert len(cache) == 3
+
+
+def test_a_shorter_cap_is_another_vector_only_for_the_texts_it_cuts(use):
+    backend = use(_Backend())
+    cache = {}
+    cached_embeddings(["short", "x" * 50], cache=cache)
+    vecs = cached_embeddings(["short", "x" * 50], cache=cache, max_chars=10)
+    assert [vec[0] for vec in vecs] == [5.0, 10.0]
+    assert backend.batches[1:] == [["x" * 10]]
+
+
+def test_the_keys_of_existing_stores_do_not_change():
+    text, model = "hello", "text-embedding-3-small"
+    key = "348c15e7aeae5262"
+    assert text_cache_key(text, model) == key
+    for options in ({"dimensions": None}, {"timeout": 5, "api_key": "k"}, {"max_chars": 9}):
+        assert text_cache_key(text, model, options=options) == key
+
+
+@pytest.mark.parametrize("cap", [None, 0, DFLT_MAX_CHARS + 1])
+def test_a_long_text_sent_whole_has_its_own_key(cap):
+    text = "x" * (DFLT_MAX_CHARS + 1)
+    keys = {text_cache_key(text), text_cache_key(text, options={"max_chars": cap})}
+    assert len(keys) == 2
+    whole = text_cache_key(text, options={"max_chars": None})
+    assert text_cache_key(text, options={"max_chars": cap}) == whole
+
+
+@pytest.mark.parametrize("option", ["input_type", "task_type"])
+def test_the_use_a_vector_is_made_for_counts(option):
+    a, b = (text_cache_key("hi", options={option: v}) for v in ("query", "document"))
+    assert a != b
+
+
+def test_the_batches_before_a_failure_are_kept(use):
+    use(_Backend(fail_at=3))
+    cache, texts = {}, ["a", "bb", "ccc", "dddd", "eeeee"]
+    with pytest.raises(RuntimeError):
+        cached_embeddings(texts, cache=cache, batch_size=2)
+    assert set(cache) == {text_cache_key(t) for t in texts[:4]}
+    backend = use(_Backend())
+    vecs = cached_embeddings(texts, cache=cache, batch_size=2)
+    assert backend.batches == [["eeeee"]]
+    assert [vec[0] for vec in vecs] == [1.0, 2.0, 3.0, 4.0, 5.0]
+
+
+@pytest.mark.parametrize("call", ["batched", "cached"])
+def test_the_configured_batch_size_is_used(use, call):
+    backend = use(_Backend())
+
+    def run(**kwargs):
+        backend.batches.clear()
+        if call == "batched":
+            list(batched_embeddings("abcde", **kwargs))
+        else:
+            cached_embeddings("abcde", cache={}, **kwargs)
+        return [len(batch) for batch in backend.batches]
+
+    assert run() == [5]
+    with aix.using(embedding_batch_size=2):
+        assert run() == [2, 2, 1]
+        assert run(batch_size=3) == [3, 2]
+    with pytest.raises(ValueError, match="size must be"):
+        run(batch_size=0)

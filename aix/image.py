@@ -36,6 +36,8 @@ from aix._litellm import UNRESOLVED as _UNRESOLVED, litellm_attr as _litellm_att
 # LiteLLM is deferred: importing it fetches litellm's model-cost map over
 # HTTPS, so `import aix` must not do it. See aix/_litellm.py for the rationale.
 _litellm_image_generation = _UNRESOLVED
+_litellm_image_edit = _UNRESOLVED
+_litellm_image_variation = _UNRESOLVED
 
 
 def _image_generation():
@@ -48,6 +50,22 @@ def _image_generation():
     if _litellm_image_generation is _UNRESOLVED:
         _litellm_image_generation = _litellm_attr("image_generation")
     return _litellm_image_generation
+
+
+def _image_edit():
+    """Resolve litellm's ``image_edit``, as :func:`_image_generation` does."""
+    global _litellm_image_edit
+    if _litellm_image_edit is _UNRESOLVED:
+        _litellm_image_edit = _litellm_attr("image_edit")
+    return _litellm_image_edit
+
+
+def _image_variation():
+    """Resolve litellm's ``image_variation``, as :func:`_image_generation` does."""
+    global _litellm_image_variation
+    if _litellm_image_variation is _UNRESOLVED:
+        _litellm_image_variation = _litellm_attr("image_variation")
+    return _litellm_image_variation
 
 
 # Try to import PIL for image handling
@@ -76,6 +94,16 @@ DFLT_IMAGE_MODEL = _ImageConfig().model
 DFLT_IMAGE_SIZE = _ImageConfig().size
 DFLT_IMAGE_QUALITY = _ImageConfig().quality
 DFLT_NUM_IMAGES = _ImageConfig().num_images
+
+
+def _configured_quality():
+    """The configured ``image.quality``, or ``None`` when there is nothing to send.
+
+    ``"auto"`` asks for what a model does anyway, and models outside the gpt-image
+    family reject the word, so it is sent only when a call names it.
+    """
+    quality = _get_config().image.quality
+    return None if quality == "auto" else quality
 
 
 class GeneratedImage:
@@ -215,7 +243,8 @@ def generate_image(
         prompt: Text description of the image to generate
         model: Model to use (e.g., 'openai/gpt-image-1.5', 'openai/gpt-image-1-mini', 'stable-diffusion')
         size: Image size (e.g., '1024x1024', '512x512', '1792x1024')
-        quality: Image quality ('standard' or 'hd' for DALL-E 3)
+        quality: Image quality ('low', 'medium', 'high' or 'auto' for the gpt-image
+            models). ``None`` = configured ``image.quality``
         style: Image style ('vivid' or 'natural' for DALL-E 3)
         response_format: Format of response ('url' or 'b64_json'). Left out of the
             request when None, since some providers and models (OpenAI's gpt-image
@@ -259,6 +288,7 @@ def generate_image(
     _img_cfg = _get_config().image
     model = _resolve_model(model or _img_cfg.model)
     size = size or _img_cfg.size
+    quality = quality or _configured_quality()
 
     # Build parameters
     params = {
@@ -319,7 +349,7 @@ def generate_images(
         n: Number of images to generate
         model: Model to use
         size: Image size
-        quality: Image quality
+        quality: Image quality (``None`` = configured ``image.quality``)
         style: Image style
         response_format: Format of response, sent only when given
         **kwargs: Additional provider-specific parameters
@@ -348,6 +378,7 @@ def generate_images(
     _img_cfg = _get_config().image
     model = _resolve_model(model or _img_cfg.model)
     size = size or _img_cfg.size
+    quality = quality or _configured_quality()
     n = n or _img_cfg.num_images
 
     # Build parameters
@@ -413,8 +444,9 @@ def edit_image(
         mask_path: Optional path to mask image (transparent areas will be edited)
         model: Model to use (``None`` = configured ``image.edit_model``)
         size: Output image size
-        n: Number of variations to generate
-        **kwargs: Additional provider-specific parameters
+        n: Number of edited images to generate
+        **kwargs: Additional provider-specific parameters (``quality`` defaults to
+            the configured ``image.quality``)
 
     Returns:
         GeneratedImage or list of GeneratedImage objects
@@ -428,11 +460,11 @@ def edit_image(
         ... )  # doctest: +SKIP
         >>> edited.save("edited_photo.png")  # doctest: +SKIP
     """
-    image_generation = _image_generation()
-    if image_generation is None:
+    image_edit = _image_edit()
+    if image_edit is None:
         raise ImportError(
-            "LiteLLM is required for image editing. "
-            "Install it with: pip install litellm"
+            "A LiteLLM that has image_edit is required for image editing. "
+            "Install it with: pip install -U litellm"
         )
 
     # Read image file
@@ -457,6 +489,8 @@ def edit_image(
         params["mask"] = mask_data
     if size:
         params["size"] = size
+    if quality := _configured_quality():
+        params["quality"] = quality
 
     # Resolve and inject the API key (explicit arg > env/.env > config store).
     resolved_key = _resolve_api_key(params["model"], api_key=api_key)
@@ -465,8 +499,7 @@ def edit_image(
 
     params.update(kwargs)
 
-    # Call LiteLLM (using custom_llm_provider for edits)
-    response = image_generation(**params)
+    response = image_edit(**params)
 
     # Extract images
     images = []
@@ -499,8 +532,10 @@ def create_variation(
     Args:
         image_path: Path to the source image
         model: Model to use (``None`` = configured ``image.variation_model``)
-        size: Output image size
-        n: Number of variations to generate
+        size: Output image size. LiteLLM accepts it, but versions up to 1.105 at
+            least do not send it: check the size of what comes back
+        n: Number of variations to generate. A provider that answers with fewer (LiteLLM
+            does not send ``n`` either) is asked again until there are ``n``
         **kwargs: Additional provider-specific parameters
 
     Returns:
@@ -516,11 +551,11 @@ def create_variation(
         >>> for i, var in enumerate(variations):  # doctest: +SKIP
         ...     var.save(f"variation_{i}.png")
     """
-    image_generation = _image_generation()
-    if image_generation is None:
+    image_variation = _image_variation()
+    if image_variation is None:
         raise ImportError(
-            "LiteLLM is required for image variations. "
-            "Install it with: pip install litellm"
+            "A LiteLLM that has image_variation is required for image variations. "
+            "Install it with: pip install -U litellm"
         )
 
     # Read image file
@@ -530,8 +565,8 @@ def create_variation(
     # Build parameters
     params = {
         "model": _resolve_model(model or _get_config().image.variation_model),
-        "image": image_data,
-        "n": n,
+        # with its name: the upload's content type is guessed from the extension
+        "image": (Path(image_path).name, image_data),
     }
 
     if size:
@@ -544,18 +579,18 @@ def create_variation(
 
     params.update(kwargs)
 
-    # Call LiteLLM
-    response = image_generation(**params)
-
-    # Extract images
     images = []
-    for img_data in response.data:
-        images.append(
-            GeneratedImage(
-                url=getattr(img_data, "url", None),
-                b64_json=getattr(img_data, "b64_json", None),
-                model=params["model"],
+    while len(images) < n:
+        response = image_variation(**params, n=n - len(images))
+        if not response.data:
+            break
+        for img_data in response.data:
+            images.append(
+                GeneratedImage(
+                    url=getattr(img_data, "url", None),
+                    b64_json=getattr(img_data, "b64_json", None),
+                    model=params["model"],
+                )
             )
-        )
 
     return images[0] if n == 1 else images

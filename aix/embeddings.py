@@ -24,8 +24,9 @@ Examples:
 """
 
 import hashlib
-from collections.abc import Iterable, Iterator, MutableMapping, Sequence
-from typing import Callable, Optional, Union
+import json
+from collections.abc import Iterable, Iterator, Mapping, MutableMapping, Sequence
+from typing import Any, Callable, Optional, Union
 
 from aix.config import (
     get_config as _get_config,
@@ -410,7 +411,7 @@ def batched_embeddings(
     segments: Iterable[str],
     *,
     model: str = None,
-    batch_size: int = DFLT_BATCH_SIZE,
+    batch_size: Optional[int] = None,
     max_chars: Optional[int] = DFLT_MAX_CHARS,
     on_batch: Optional[Callable[[int, int], None]] = None,
     **kwargs,
@@ -424,7 +425,8 @@ def batched_embeddings(
     Args:
         segments: Iterable of strings to embed.
         model: Embedding model name (default: ``DFLT_EMBEDDING_MODEL``).
-        batch_size: How many segments per API call.
+        batch_size: How many segments per API call (default: the configured
+            ``embeddings.batch_size``).
         max_chars: Per-segment character cap to avoid provider token limits
             (default ~24K chars, safe for 8K-token embedding models). Pass
             ``None`` to disable truncation.
@@ -439,6 +441,8 @@ def batched_embeddings(
         >>> len(vecs)  # doctest: +SKIP
         3
     """
+    if batch_size is None:
+        batch_size = _get_config().embeddings.batch_size
     for i, batch in enumerate(iter_batches(segments, size=batch_size)):
         if max_chars is not None:
             batch = [truncate_segment(s, max_chars=max_chars) for s in batch]
@@ -447,24 +451,58 @@ def batched_embeddings(
         yield from embeddings(batch, model=model, **kwargs)
 
 
+#: Embedding options that change the vector of a text, so its cache key too.
+VECTOR_OPTIONS = ("dimensions", "input_type", "task_type")
+
+
+def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, str]:
+    """The part of ``options`` that belongs in the cache key of ``text``.
+
+    ``max_chars`` counts only when it makes ``text`` another text than the default cap
+    does, so short texts keep one key whatever the cap.
+    """
+    relevant = {
+        name: str(options[name])
+        for name in VECTOR_OPTIONS
+        if options.get(name) is not None
+    }
+    sent = truncate_segment(text, max_chars=options.get("max_chars", DFLT_MAX_CHARS))
+    if sent != truncate_segment(text):
+        relevant["chars"] = str(len(sent))
+    return relevant
+
+
 def text_cache_key(
-    text: str, model: Optional[str] = None, *, hash_len: int = 16
+    text: str,
+    model: Optional[str] = None,
+    *,
+    options: Optional[Mapping[str, Any]] = None,
+    hash_len: int = 16,
 ) -> str:
-    """Stable cache key for ``(text, model)``.
+    """Stable cache key for ``(text, model)``, and the options that change the vector.
 
     Uses SHA-1 over a normalized form: ``model + "\\x00" + text``. ``model=None``
-    is treated as the default (so cached entries are stable across runs).
+    is treated as the default (so cached entries are stable across runs). ``options``
+    are the keyword arguments of the embedding call: those in :data:`VECTOR_OPTIONS`,
+    and a ``max_chars`` that cuts ``text`` elsewhere than the default does, are put in
+    front of that form. The others (``api_key``, ``timeout``...) do not count.
 
     >>> text_cache_key("hello") == text_cache_key("hello")
     True
     >>> text_cache_key("hello", "text-embedding-3-small") != text_cache_key("hello", "text-embedding-3-large")
     True
+    >>> text_cache_key("hello", options={"dimensions": 256}) != text_cache_key("hello")
+    True
+    >>> text_cache_key("hello", options={"timeout": 5}) == text_cache_key("hello")
+    True
     >>> len(text_cache_key("hello"))
     16
     """
     m = _resolve_model(model or _get_config().embeddings.model)
-    h = hashlib.sha1((m + "\x00" + text).encode("utf-8")).hexdigest()
-    return h[:hash_len]
+    form = m + "\x00" + text
+    if relevant := _key_options(text, options or {}):
+        form = json.dumps(relevant, sort_keys=True) + "\x00" + form
+    return hashlib.sha1(form.encode("utf-8")).hexdigest()[:hash_len]
 
 
 def cached_embeddings(
@@ -472,7 +510,7 @@ def cached_embeddings(
     *,
     cache: MutableMapping[str, Sequence[float]],
     model: str = None,
-    batch_size: int = DFLT_BATCH_SIZE,
+    batch_size: Optional[int] = None,
     on_batch: Optional[Callable[[int, int], None]] = None,
     on_hit: Optional[Callable[[str], None]] = None,
     **kwargs,
@@ -495,7 +533,9 @@ def cached_embeddings(
         segments: Iterable of strings to embed.
         cache: A MutableMapping[str, Sequence[float]] used as persistent store.
         model: Embedding model name (default: ``DFLT_EMBEDDING_MODEL``).
-        batch_size: Batch size for cache misses.
+        batch_size: Batch size for cache misses (default: the configured
+            ``embeddings.batch_size``). Each batch is written to ``cache`` as it
+            arrives, so a failure keeps the batches before it.
         on_batch: Optional progress callback ``(batch_index, batch_size) -> None``.
         on_hit: Optional callback fired once per cache hit (gets the cache key).
         **kwargs: Forwarded to :func:`embeddings`.
@@ -516,7 +556,7 @@ def cached_embeddings(
     if n == 0:
         return []
 
-    keys = [text_cache_key(s, model) for s in segments_list]
+    keys = [text_cache_key(s, model, options=kwargs) for s in segments_list]
     result: list[Optional[Sequence[float]]] = [None] * n
     miss_texts: list[str] = []
     miss_indices: list[int] = []
@@ -533,14 +573,12 @@ def cached_embeddings(
             result[i] = vec
 
     if miss_texts:
-        new_vecs = list(
-            batched_embeddings(
-                miss_texts,
-                model=model,
-                batch_size=batch_size,
-                on_batch=on_batch,
-                **kwargs,
-            )
+        new_vecs = batched_embeddings(
+            miss_texts,
+            model=model,
+            batch_size=batch_size,
+            on_batch=on_batch,
+            **kwargs,
         )
         for idx, vec in zip(miss_indices, new_vecs):
             cache[keys[idx]] = list(vec)  # ensure pickling-friendly plain list
