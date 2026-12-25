@@ -189,6 +189,7 @@ class TranscriptionResult:
         duration: float = None,
         segments: list = None,
         model: str = None,
+        words: list = None,
     ) -> None:
         """Initialize transcription result.
 
@@ -198,11 +199,14 @@ class TranscriptionResult:
             duration: Audio duration in seconds
             segments: List of transcript segments with timestamps
             model: Model used for transcription
+            words: List of words with timestamps (``word``, ``start``, ``end``, in
+                seconds), when they were asked for and the model gives them
         """
         self.text = text
         self.language = language
         self.duration = duration
         self.segments = segments or []
+        self.words = words or []
         self.model = model
 
     def __str__(self) -> str:
@@ -440,12 +444,23 @@ def _transcribe_via_scribed(
         }
         for s in transcript.segments
     ]
+    words = [
+        {
+            "word": w.text,
+            "start": w.start,
+            "end": w.end,
+            "speaker": w.speaker,
+            "confidence": w.confidence,
+        }
+        for w in getattr(transcript, "words", ())
+    ]
     return TranscriptionResult(
         text=transcript.text,
         language=transcript.language,
         duration=transcript.duration,
         segments=segments,
         model=f"scribed:{engine}",
+        words=words,
     )
 
 
@@ -578,6 +593,7 @@ def _transcribe_litellm(
             duration=duration,
             segments=segments,
             model=model,
+            words=getattr(response, "words", None),
         )
 
 
@@ -597,7 +613,8 @@ def transcribe_with_timestamps(
         **kwargs: Additional parameters for transcribe()
 
     Returns:
-        TranscriptionResult with detailed segments
+        TranscriptionResult with detailed ``segments``, or with ``words`` when
+        ``granularity="word"``
 
     Examples:
         >>> from aix.audio import transcribe_with_timestamps
@@ -607,6 +624,11 @@ def transcribe_with_timestamps(
         ...     end = segment['end']
         ...     text = segment['text']
         ...     print(f"[{start:.2f}-{end:.2f}] {text}")
+        >>> result = transcribe_with_timestamps(
+        ...     "lecture.mp3", granularity="word"
+        ... )  # doctest: +SKIP
+        >>> for word in result.words:  # doctest: +SKIP
+        ...     print(f"[{word['start']:.2f}-{word['end']:.2f}] {word['word']}")
     """
     return transcribe(
         audio,
