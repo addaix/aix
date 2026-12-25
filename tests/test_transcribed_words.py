@@ -53,14 +53,22 @@ def test_an_engine_s_words_are_returned_in_the_same_form(monkeypatch):
         )
         for w in WORDS
     ]
-    transcript = SimpleNamespace(
-        text="hello there", language="en", duration=1.2, segments=[], words=words
-    )
+
+    def transcribe(audio, *, word_timestamps=False, **kwargs):
+        return SimpleNamespace(
+            text="hello there",
+            language="en",
+            duration=1.2,
+            segments=[],
+            words=words if word_timestamps else [],
+        )
+
     scribed = ModuleType("scribed")
-    scribed.transcribe = lambda audio, **kwargs: transcript
+    scribed.transcribe = transcribe
     monkeypatch.setitem(sys.modules, "scribed", scribed)
-    result = transcribe_with_timestamps("a.wav", granularity="word", engine="vosk")
+    result = transcribe_with_timestamps("a.wav", granularity="word", engine="openai")
     assert result.words == [{**w, "speaker": "A", "confidence": 0.9} for w in WORDS]
+    assert transcribe_with_timestamps("a.wav", engine="openai").words == []
 
 
 def test_a_result_made_by_position_is_unchanged():

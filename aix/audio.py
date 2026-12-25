@@ -200,7 +200,8 @@ class TranscriptionResult:
             segments: List of transcript segments with timestamps
             model: Model used for transcription
             words: List of words with timestamps (``word``, ``start``, ``end``, in
-                seconds), when they were asked for and the model gives them
+                seconds), when they were asked for and the model gives them. The
+                times of a word are missing or ``None`` when the model gives none
         """
         self.text = text
         self.language = language
@@ -354,7 +355,8 @@ def transcribe(
         response_format: ``'text'`` (default) → ``str``; ``'srt'``/``'vtt'`` →
             subtitle ``str`` (scribed path); else → :class:`TranscriptionResult`.
         temperature: Sampling temperature (LiteLLM path).
-        timestamp_granularities: Timestamp types ('word', 'segment') (LiteLLM path).
+        timestamp_granularities: Timestamp types ('word', 'segment'). An ``engine``
+            always gives segments, and is asked for words when 'word' is there.
         **kwargs: Additional parameters (forwarded to LiteLLM, or to the scribed
             backend — e.g. ``diarize=True``).
 
@@ -375,6 +377,8 @@ def transcribe(
         ... )  # doctest: +SKIP
     """
     if engine is not None:
+        if "word" in (timestamp_granularities or ()):
+            kwargs.setdefault("word_timestamps", True)  # scribed's name for it
         return _transcribe_via_scribed(
             audio,
             engine=engine,
