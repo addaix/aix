@@ -417,23 +417,43 @@ class TestTranslateAudio:
         body = request.read()
         assert b"whisper-large-v3" in body and b"openai/" not in body
 
+    def _host(self, **kwargs):
+        _, request = self._translate(model="whisper-1", **kwargs)
+        return request.url.host
+
     def test_goes_where_a_transcription_goes(self, monkeypatch):
-        """The server and organization in LiteLLM's order: call, module, environment."""
-
-        def host(**kwargs):
-            _, request = self._translate(model="whisper-1", **kwargs)
-            return request.url.host, request.headers.get("openai-organization")
-
-        assert host() == ("api.openai.com", None)
+        """The server in LiteLLM's order: the call, its module, the environment."""
+        assert self._host() == self._host(api_base="") == "api.openai.com"
+        monkeypatch.setenv("OPENAI_BASE_URL", "")
+        assert self._host() == "api.openai.com"
         monkeypatch.setenv("OPENAI_API_BASE", "http://old-name.test/v1")
-        monkeypatch.setenv("OPENAI_ORGANIZATION", "org-env")
-        assert host() == ("old-name.test", "org-env")
+        assert self._host() == "old-name.test"
         monkeypatch.setenv("OPENAI_BASE_URL", "http://env.test/v1")
-        assert host() == ("env.test", "org-env")
-        module = {"api_base": "http://module.test/v1", "organization": "org-module"}
-        assert host(litellm_has=module) == ("module.test", "org-module")
-        named = {"api_base": "http://call.test/v1", "organization": "org-call"}
-        assert host(litellm_has=module, **named) == ("call.test", "org-call")
+        assert self._host() == "env.test"
+        module = {"api_base": "http://module.test/v1"}
+        assert self._host(litellm_has=module) == "module.test"
+        named = {"api_base": "http://call.test/v1", "base_url": "http://second.test/v1"}
+        assert self._host(litellm_has=module, **named) == "call.test"
+
+    def test_the_server_may_be_in_litellm_s_secret_manager(self, monkeypatch):
+        import sys
+        import types
+
+        manager = types.ModuleType("litellm.secret_managers.main")
+        manager.get_secret_str = {"OPENAI_BASE_URL": "http://vault.test/v1"}.get
+        monkeypatch.setitem(sys.modules, "litellm.secret_managers.main", manager)
+        monkeypatch.setitem(
+            sys.modules, "litellm.secret_managers", types.ModuleType("litellm.secret_managers")
+        )
+        assert self._host() == "vault.test"
+
+    def test_a_litellm_proxy_has_to_be_named(self):
+        proxy = Mock()
+        proxy.should_use_litellm_proxy_by_default.return_value = True
+        has = {"LiteLLMProxyChatConfig": proxy}
+        with pytest.raises(ValueError, match="api_base= and api_key="):
+            self._host(litellm_has=has)
+        assert self._host(litellm_has=has, api_base="http://gateway.test") == "gateway.test"
 
     @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
     def test_refuses_a_model_without_a_translation_endpoint(self, model):

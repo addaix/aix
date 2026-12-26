@@ -232,7 +232,8 @@ def _said(text: Any, *sent: Optional[str], last: bool = False) -> str:
         starts.setdefault(text[i : i + n], []).append(i)
     quoted = [False] * len(text)
     for source in filter(None, sent):
-        for form in {source, json.dumps(source)[1:-1], repr(source)[1:-1]}:
+        in_json = (json.dumps(source, ensure_ascii=a)[1:-1] for a in (True, False))
+        for form in {source, *in_json, repr(source)[1:-1]}:
             for i in range(len(form) - n + 1):
                 for at in starts.pop(form[i : i + n], ()):  # marked once is enough
                     quoted[at : at + n] = [True] * n
@@ -707,6 +708,12 @@ class _Stream:
         )
 
 
+def _stop_detail(event: Mapping[str, Any]) -> str:
+    """What the CLI says of a run that stopped, in its own words."""
+    detail = event.get("result") or event.get("errors") or event.get("subtype")
+    return "; ".join(map(str, detail)) if isinstance(detail, list) else str(detail)
+
+
 def _cli_name(model: str) -> str:
     """The CLI's model name in ``claude-cli/<name>``; a flag-shaped or empty one is refused."""
     if not is_claude_cli_model(model):
@@ -844,7 +851,7 @@ def read_agent_stream(
         return stream.run()
     reason = _stop_reason(last)
     if reason:
-        detail = last.get("result") or last.get("errors") or last.get("subtype")
+        detail = _stop_detail(last)
         raise AgentStopped(
             f"the run stopped ({reason}): {str(detail)[:200]}",
             reason=reason, run=stream.run(last),
@@ -1054,11 +1061,7 @@ def claude_cli_agent(
             def completed(event: dict, what: str) -> dict:
                 reason = _stop_reason(event)
                 if reason:
-                    detail = (
-                        event.get("result")
-                        or event.get("errors")
-                        or event.get("subtype")
-                    )
+                    detail = _stop_detail(event)
                     detail = _said(detail, prompt, system, append_system)
                     raise AgentStopped(
                         f"{model}: {what} stopped ({reason}): {detail}",

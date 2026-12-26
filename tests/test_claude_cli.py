@@ -828,3 +828,13 @@ def test_a_timeout_names_the_command_without_what_was_sent():
         claude_cli.claude_cli_complete(messages, model="claude-cli/haiku", timeout=5, runner=run)
     assert "haiku" in str(caught.value) and "5 seconds" in str(caught.value)
     assert "patient" not in str(caught.value) and caught.value.output is None
+
+
+def test_a_quote_is_known_in_the_forms_the_cli_writes():
+    sent = 'é "Bob"\nâgé "Zoé"\nmarié'
+    for form in (json.dumps(sent, ensure_ascii=False), json.dumps(sent), repr(sent), sent):
+        said = claude_cli._said(f"bad input {form} here", sent)
+        assert "Zo" not in said and "mari" not in said and said.startswith("bad input")
+    listed = {"errors": ["it's 'my' long prompt", "second"], "subtype": "error"}
+    assert claude_cli._stop_detail(listed) == "it's 'my' long prompt; second"
+    assert claude_cli._said(claude_cli._stop_detail(listed), "it's 'my' long prompt") == "[...]; second"

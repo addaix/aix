@@ -16,7 +16,7 @@ Examples:
 """
 
 from collections.abc import Iterable
-from typing import Union, BinaryIO
+from typing import BinaryIO, Optional, Union
 from pathlib import Path
 import mimetypes
 import os
@@ -646,10 +646,11 @@ def transcribe_with_timestamps(
 
 
 #: Arguments that set up the client, by their LiteLLM name and the ``openai`` client's own.
+#: Of two names for one option, the later wins.
 _CLIENT_OPTIONS = {
     "api_key": "api_key",
-    "api_base": "base_url",
     "base_url": "base_url",
+    "api_base": "base_url",
     "organization": "organization",
     "project": "project",
     "max_retries": "max_retries",
@@ -657,20 +658,36 @@ _CLIENT_OPTIONS = {
 }
 
 
-def _openai_server() -> dict[str, str]:
-    """The server and organization LiteLLM sends OpenAI requests to when a call names
-    none, by the client's names for them: a translation goes where a transcription does."""
+def _litellm_secret(name: str) -> Optional[str]:
+    """A setting as LiteLLM reads it: from its secret manager, or the environment."""
+    try:
+        from litellm.secret_managers.main import get_secret_str
+    except ImportError:
+        return os.environ.get(name)
+    return get_secret_str(name)
+
+
+def _openai_server() -> str:
+    """The server LiteLLM sends an OpenAI request to when the call names none, so that a
+    translation goes where a transcription does.
+
+    Raises ``ValueError`` when that is a LiteLLM proxy: it speaks for many providers, and
+    the key to give it is another one, so the call has to name both.
+    """
     import litellm
 
-    env = os.environ.get
-    server = {
-        "base_url": getattr(litellm, "api_base", None)
-        or env("OPENAI_BASE_URL")
-        or env("OPENAI_API_BASE"),
-        "organization": getattr(litellm, "organization", None)
-        or env("OPENAI_ORGANIZATION"),
-    }
-    return {name: value for name, value in server.items() if value}
+    proxy = getattr(litellm, "LiteLLMProxyChatConfig", None)
+    if proxy is not None and proxy.should_use_litellm_proxy_by_default():
+        raise ValueError(
+            "translate_audio does not use the LiteLLM proxy by itself. Pass its address "
+            "and key as api_base= and api_key=."
+        )
+    return (
+        getattr(litellm, "api_base", None)
+        or _litellm_secret("OPENAI_BASE_URL")
+        or _litellm_secret("OPENAI_API_BASE")
+        or "https://api.openai.com/v1"
+    )
 
 
 def _openai_translation(*, model: str, client=None, **params):
@@ -688,9 +705,9 @@ def _openai_translation(*, model: str, client=None, **params):
             "with OpenAI's API."
         )
     options = {
-        ours: params.pop(name)
+        ours: value
         for name, ours in _CLIENT_OPTIONS.items()
-        if params.get(name) is not None
+        if (value := params.pop(name, None)) not in (None, "")
     }
     if client is None:
         try:
@@ -700,7 +717,9 @@ def _openai_translation(*, model: str, client=None, **params):
                 "The openai package is required for audio translation. "
                 "Install it with: pip install openai"
             ) from e
-        client = OpenAI(**{**_openai_server(), **options})
+        if "base_url" not in options:
+            options["base_url"] = _openai_server()
+        client = OpenAI(**options)
     params = {name: value for name, value in params.items() if value is not None}
     return client.audio.translations.create(
         model=model.removeprefix("openai/"), **params
