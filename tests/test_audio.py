@@ -326,10 +326,8 @@ class TestTranscribeScribedDelegation:
 class TestTranslateAudio:
     """Tests for translate_audio, which had no coverage at all.
 
-    Both branches are worth pinning, and the *fallback* one especially: current
-    litellm releases expose no ``translation`` entry point, so translating
-    really does go through ``transcription(task="translate")``. That made it the
-    live path with nothing asserting it.
+    Current litellm releases expose no ``translation`` entry point, so the live
+    path is the ``openai`` client.
     """
 
     def _litellm_stub(self, **attrs):
@@ -360,18 +358,117 @@ class TestTranslateAudio:
         translation.assert_called_once()
         transcription.assert_not_called()
 
-    def test_falls_back_to_transcription_with_translate_task(self):
-        """The live path today: no ``litellm.translation`` -> transcribe(task='translate')."""
+    @pytest.fixture(autouse=True)
+    def _no_server_named(self, monkeypatch):
+        for name in ("BASE_URL", "API_BASE", "ORGANIZATION", "ORG_ID", "PROJECT_ID"):
+            monkeypatch.delenv(f"OPENAI_{name}", raising=False)
+
+    def _translate(self, *, answer=None, litellm_has=None, **kwargs):
+        """Translate through the real ``openai`` client, to a server that is not there."""
         import sys
 
-        transcription = Mock(return_value=Mock(text="hello"))
+        import httpx
+        import openai
+
+        sent = []
+
+        def server(request):
+            sent.append(request)
+            return httpx.Response(200, **(answer or {"json": {"text": "hello"}}))
+
+        real = openai.OpenAI
+
+        def client(**options):
+            transport = httpx.Client(transport=httpx.MockTransport(server))
+            return real(http_client=transport, **options)
+
+        transcription = Mock()
+        litellm = self._litellm_stub(**(litellm_has or {}))
+        with patch.dict(sys.modules, {"litellm": litellm}):
+            with patch.object(_aix_audio, "_litellm_transcription", transcription):
+                with patch.object(openai, "OpenAI", client):
+                    out = translate_audio(b"fake_audio", api_key="sk-test", **kwargs)
+        transcription.assert_not_called()
+        (request,) = sent
+        return out, request
+
+    def test_goes_to_the_translation_endpoint(self):
+        """The live path today: no ``litellm.translation`` -> OpenAI's own endpoint."""
+        out, request = self._translate(model="whisper-1", prompt="Names: Ana.")
+        assert out == "hello"
+        assert request.url.path == "/v1/audio/translations"
+        assert request.headers["authorization"] == "Bearer sk-test"
+        body = request.read()
+        for part in (b"whisper-1", b"Names: Ana.", b"fake_audio", b'filename="audio.mp3"'):
+            assert part in body
+        assert b"task" not in body
+
+    def test_another_server_with_the_same_api_and_a_plain_text_answer(self):
+        out, request = self._translate(
+            model="openai/whisper-large-v3",
+            api_base="http://local.test/v1",
+            response_format="text",
+            timeout=5,
+            max_retries=0,
+            answer={"text": "hello", "headers": {"content-type": "text/plain"}},
+        )
+        assert out == "hello"
+        assert str(request.url) == "http://local.test/v1/audio/translations"
+        body = request.read()
+        assert b"whisper-large-v3" in body and b"openai/" not in body
+
+    def _host(self, **kwargs):
+        _, request = self._translate(model="whisper-1", **kwargs)
+        return request.url.host
+
+    def test_goes_where_a_transcription_goes(self, monkeypatch):
+        """The server in LiteLLM's order: the call, its module, the environment."""
+        assert self._host() == self._host(api_base="") == "api.openai.com"
+        monkeypatch.setenv("OPENAI_BASE_URL", "")
+        assert self._host() == "api.openai.com"
+        monkeypatch.setenv("OPENAI_API_BASE", "http://old-name.test/v1")
+        assert self._host() == "old-name.test"
+        monkeypatch.setenv("OPENAI_BASE_URL", "http://env.test/v1")
+        assert self._host() == "env.test"
+        module = {"api_base": "http://module.test/v1"}
+        assert self._host(litellm_has=module) == "module.test"
+        named = {"api_base": "http://call.test/v1", "base_url": "http://second.test/v1"}
+        assert self._host(litellm_has=module, **named) == "call.test"
+
+    def test_the_server_may_be_in_litellm_s_secret_manager(self, monkeypatch):
+        import sys
+        import types
+
+        manager = types.ModuleType("litellm.secret_managers.main")
+        manager.get_secret_str = {"OPENAI_BASE_URL": "http://vault.test/v1"}.get
+        monkeypatch.setitem(sys.modules, "litellm.secret_managers.main", manager)
+        monkeypatch.setitem(
+            sys.modules, "litellm.secret_managers", types.ModuleType("litellm.secret_managers")
+        )
+        assert self._host() == "vault.test"
+
+    def test_a_litellm_without_the_proxy_switch_is_fine(self):
+        has = {"LiteLLMProxyChatConfig": type("Old", (), {})}
+        assert self._host(litellm_has=has) == "api.openai.com"
+
+    def test_a_litellm_proxy_has_to_be_named(self):
+        proxy = Mock()
+        proxy.should_use_litellm_proxy_by_default.return_value = True
+        has = {"LiteLLMProxyChatConfig": proxy}
+        with pytest.raises(ValueError, match="api_base= and api_key="):
+            self._host(litellm_has=has)
+        assert self._host(litellm_has=has, api_base="http://gateway.test") == "gateway.test"
+
+    @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
+    def test_refuses_a_model_without_a_translation_endpoint(self, model):
+        import sys
+
+        transcription = Mock()
         with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
             with patch.object(_aix_audio, "_litellm_transcription", transcription):
-                out = translate_audio(b"fake_audio", model="whisper-1", api_key="sk-test")
-
-        assert out == "hello"
-        transcription.assert_called_once()
-        assert transcription.call_args[1]["task"] == "translate"
+                with pytest.raises(ValueError, match="knows no translation endpoint"):
+                    translate_audio(b"fake_audio", model=model, api_key="sk-test")
+        transcription.assert_not_called()
 
     def test_raises_when_litellm_missing(self):
         with patch.object(_aix_audio, "_litellm_transcription", None):

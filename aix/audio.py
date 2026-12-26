@@ -16,9 +16,10 @@ Examples:
 """
 
 from collections.abc import Iterable
-from typing import Union, BinaryIO
+from typing import BinaryIO, Optional, Union
 from pathlib import Path
 import mimetypes
+import os
 
 from aix.calllog import logged as _logged
 from aix._litellm import UNRESOLVED as _UNRESOLVED, litellm_attr as _litellm_attr
@@ -56,6 +57,7 @@ def _speech():
 # Shipped-default constants, kept for backward compatibility. The *active*
 # defaults are resolved from ``aix.config`` at call time (see aix/config.py).
 from aix.credentials import (
+    infer_provider as _infer_provider,
     resolve_api_key as _resolve_api_key,
     requires_credentials as _requires_credentials,
 )
@@ -643,6 +645,89 @@ def transcribe_with_timestamps(
     )
 
 
+#: Arguments that set up the client, by their LiteLLM name and the ``openai`` client's own.
+#: Of two names for one option, the later wins.
+_CLIENT_OPTIONS = {
+    "api_key": "api_key",
+    "base_url": "base_url",
+    "api_base": "base_url",
+    "organization": "organization",
+    "project": "project",
+    "max_retries": "max_retries",
+    "num_retries": "max_retries",
+}
+
+
+def _litellm_secret(name: str) -> Optional[str]:
+    """A setting as LiteLLM reads it: from its secret manager, or the environment."""
+    try:
+        from litellm.secret_managers.main import get_secret_str
+    except ImportError:
+        return os.environ.get(name)
+    return get_secret_str(name)
+
+
+def _openai_server() -> str:
+    """The server LiteLLM sends an OpenAI request to when the call names none, so that a
+    translation goes where a transcription does.
+
+    Raises ``ValueError`` when that is a LiteLLM proxy: it speaks for many providers, and
+    the key to give it is another one, so the call has to name both.
+    """
+    import litellm
+
+    # an older LiteLLM lacks the class, or this method of it
+    proxy = getattr(litellm, "LiteLLMProxyChatConfig", None)
+    uses_proxy = getattr(proxy, "should_use_litellm_proxy_by_default", None)
+    if uses_proxy is not None and uses_proxy():
+        raise ValueError(
+            "translate_audio does not use the LiteLLM proxy by itself. Pass its address "
+            "and key as api_base= and api_key=."
+        )
+    return (
+        getattr(litellm, "api_base", None)
+        or _litellm_secret("OPENAI_BASE_URL")
+        or _litellm_secret("OPENAI_API_BASE")
+        or "https://api.openai.com/v1"
+    )
+
+
+def _openai_translation(*, model: str, client=None, **params):
+    """Send a request to OpenAI's translation endpoint (``/audio/translations``).
+
+    Only for OpenAI models, and servers with OpenAI's API (``model="openai/<name>"`` with
+    ``api_base=``): a transcription elsewhere would come back in the original language.
+    """
+    provider = "openai" if model.startswith("openai/") else _infer_provider(model)
+    if provider != "openai":
+        raise ValueError(
+            f"translate_audio knows no translation endpoint for {model!r} "
+            f"(provider: {provider}): only OpenAI's. Use an OpenAI model such as "
+            "'whisper-1', or 'openai/<name>' with api_base= and api_key= for a server "
+            "with OpenAI's API."
+        )
+    options = {
+        ours: value
+        for name, ours in _CLIENT_OPTIONS.items()
+        if (value := params.pop(name, None)) not in (None, "")
+    }
+    if client is None:
+        try:
+            from openai import OpenAI
+        except ImportError as e:
+            raise ImportError(
+                "The openai package is required for audio translation. "
+                "Install it with: pip install openai"
+            ) from e
+        if "base_url" not in options:
+            options["base_url"] = _openai_server()
+        client = OpenAI(**options)
+    params = {name: value for name, value in params.items() if value is not None}
+    return client.audio.translations.create(
+        model=model.removeprefix("openai/"), **params
+    )
+
+
 @_logged(
     "translate_audio", default_model=lambda: _get_config().audio.transcription_model
 )
@@ -657,13 +742,18 @@ def translate_audio(
 ) -> str:
     """Translate audio from any language to English.
 
-    Note: Currently uses Whisper's translation capability which translates to English.
+    The request goes to OpenAI's translation endpoint, the only one known here. A model of
+    another provider raises ``ValueError``, rather than give a text in the original language.
+    Errors of the request are those of the ``openai`` package.
 
     Args:
         audio: Audio file path, file object, or bytes
         model: Translation model (typically 'whisper-1')
-        prompt: Optional text to guide translation
-        **kwargs: Additional provider-specific parameters
+        prompt: Optional text (in English) to guide translation
+        api_key: The provider's key (default: resolved as everywhere in aix)
+        **kwargs: Additional parameters of the request (``response_format``,
+            ``temperature``, ``timeout``...) or of the client (``api_base`` for another
+            server with OpenAI's API, ``max_retries``, or a whole ``client``)
 
     Returns:
         Translated text in English
@@ -712,17 +802,12 @@ def translate_audio(
 
     params.update(kwargs)
 
-    # Note: LiteLLM may have a separate translation function
-    # For now, we use transcription with task='translate'
-    # This depends on provider support
-    try:
+    try:  # LiteLLM may come to have a translation function of its own
         from litellm import translation as _litellm_translation
-
-        response = _litellm_translation(**params)
     except (ImportError, AttributeError):
-        # Fallback: some models support translation via transcription
-        params["task"] = "translate"
-        response = transcription(**params)
+        response = _openai_translation(**params)
+    else:
+        response = _litellm_translation(**params)
 
     if isinstance(response, str):
         return response

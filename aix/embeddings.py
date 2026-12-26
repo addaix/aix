@@ -460,7 +460,8 @@ def batched_embeddings(
 #: Options that say how the request is made (credentials, retries, logging). Every other
 #: option may change the vector of a text, so it is in the cache key: one that is not
 #: known here costs a new request, never a vector made for something else. ``api_base``
-#: is one of those: two servers may give one name to different models.
+#: is one of those: two servers may give one name to different models. For the same reason
+#: the server of a ``client`` counts, though the client itself does not.
 REQUEST_OPTIONS = frozenset(
     """
     api_key api_version api_type organization region_name
@@ -472,6 +473,11 @@ REQUEST_OPTIONS = frozenset(
 )
 #: The same, by prefix.
 REQUEST_OPTION_PREFIXES = ("aws_", "azure_", "vertex_", "litellm_")
+
+
+#: Where a request goes when nothing says otherwise. A client for it leaves the key as it
+#: is without a client.
+_DFLT_CLIENT_BASE_URL = "https://api.openai.com/v1"
 
 
 def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, Any]:
@@ -488,6 +494,9 @@ def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, Any]:
         and name not in REQUEST_OPTIONS
         and not name.startswith(REQUEST_OPTION_PREFIXES)
     }
+    base_url = str(getattr(options.get("client"), "base_url", None) or "").rstrip("/")
+    if base_url and base_url != _DFLT_CLIENT_BASE_URL:
+        relevant["client.base_url"] = base_url
     sent = truncate_segment(text, max_chars=options.get("max_chars", DFLT_MAX_CHARS))
     if sent != truncate_segment(text):
         relevant["max_chars"] = len(sent)
@@ -506,7 +515,8 @@ def text_cache_key(
     Uses SHA-1 over a normalized form: ``model + "\\x00" + text``. ``model=None``
     is treated as the default (so cached entries are stable across runs). ``options``
     are the keyword arguments of the embedding call. They are put in front of that form,
-    except those that only say how the request is made (:data:`REQUEST_OPTIONS`) and a
+    with the ``base_url`` of a ``client``, but without
+    those that only say how the request is made (:data:`REQUEST_OPTIONS`) and without a
     ``max_chars`` that leaves ``text`` as the default does.
 
     >>> text_cache_key("hello") == text_cache_key("hello")

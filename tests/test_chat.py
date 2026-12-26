@@ -221,3 +221,18 @@ class TestChatWithHistory:
         assert isinstance(session, ChatSession)
         assert len(session.history) == 1
         assert session.history[0]["content"] == "Be helpful"
+
+
+@pytest.mark.parametrize(
+    "message, problem",
+    [
+        ({"content": "private words"}, "message 1 has no 'role'"),
+        ({"role": "user", "text": "private words"}, "message 1 has no 'content'"),
+        ({"private words": 1}, "message 1 has no 'role' and no 'content'"),
+        ("private words", "message 1 is of type str"),
+    ],
+)
+def test_an_invalid_message_is_named_and_not_quoted(message, problem):
+    with pytest.raises(ValueError, match="Invalid message format") as caught:
+        aix.chat([{"role": "user", "content": "hi"}, message], model="openai/gpt-4o-mini")
+    assert problem in str(caught.value) and "private" not in str(caught.value)
