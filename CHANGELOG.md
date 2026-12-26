@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.96] - 2026-12-26
+
+- translate_audio with a client of your own, and small gaps in claude_cli ([#152](https://github.com/addaix/aix/pull/152))
+
 ## [0.0.95] - 2026-12-26
 
 - Errors and the call log quote less; claude= for the agent functions; translate_audio reaches the translation endpoint ([#150](https://github.com/addaix/aix/pull/150))
