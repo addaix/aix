@@ -793,7 +793,10 @@ def test_an_agent_stop_does_not_quote_the_prompt(monkeypatch):
     assert "refused" in str(caught.value) and "Example" not in str(caught.value)
 
 
-@pytest.mark.parametrize("claude, first", [("claude-next", "/opt/bin/claude-next"), ("/x/claude", "/x/claude")])
+A_PATH = os.path.abspath(os.path.join(os.sep, "x", "claude"))  # with its drive on Windows
+
+
+@pytest.mark.parametrize("claude, first", [("claude-next", "/opt/bin/claude-next"), (A_PATH, A_PATH)])
 def test_the_agent_functions_run_the_cli_they_are_given(monkeypatch, claude, first):
     asked = []
 
