@@ -491,6 +491,22 @@
 <span class="n">_SAID_CHARS</span><span class="p">,</span> <span class="n">_QUOTE_CHARS</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">12</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_texts_in</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The system prompts among the CLI arguments ``args``, for :func:`_said`.</span>
+
+<span class="sd">    &gt;&gt;&gt; _texts_in(["--append-system-prompt", "Be brief.", "--mcp-config", "x.json"])</span>
+<span class="sd">    ['Be brief.']</span>
+<span class="sd">    &gt;&gt;&gt; _texts_in(["--system-prompt=Be kind."])</span>
+<span class="sd">    ['Be kind.']</span>
+<span class="sd">    """</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">args</span><span class="p">]</span>
+    <span class="n">texts</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">flag</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="s2">"--append-system-prompt"</span><span class="p">):</span>
+        <span class="n">texts</span> <span class="o">+=</span> <span class="p">[</span><span class="n">text</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="n">flag</span><span class="p">]</span>
+        <span class="n">texts</span> <span class="o">+=</span> <span class="p">[</span><span class="n">a</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">flag</span><span class="si">}</span><span class="s2">="</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">texts</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_said</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">sent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">last</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""What the CLI said, for an error message: its first (or ``last``) characters, without</span>
 <span class="sd">    the runs of :data:`_QUOTE_CHARS` characters or more that quote what was ``sent`` to it.</span>
@@ -726,6 +742,7 @@
     <span class="k">if</span> <span class="n">effort_args</span> <span class="ow">and</span> <span class="s2">"--effort"</span> <span class="ow">in</span> <span class="n">extra_args</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Pass the effort once: `effort=`, not also in `extra_args`."</span><span class="p">)</span>
     <span class="n">system</span><span class="p">,</span> <span class="n">stdin</span> <span class="o">=</span> <span class="n">_split_messages</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
+    <span class="n">sent</span> <span class="o">=</span> <span class="p">[</span><span class="n">stdin</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="o">*</span><span class="n">_texts_in</span><span class="p">(</span><span class="n">extra_args</span><span class="p">)]</span>
     <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
         <span class="n">_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">),</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span>
         <span class="s2">"--no-session-persistence"</span><span class="p">,</span> <span class="s2">"--tools"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"--strict-mcp-config"</span><span class="p">,</span>
@@ -756,12 +773,12 @@
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"`claude -p` returned no JSON (exit </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">): "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">,</span><span class="w"> </span><span class="n">stdin</span><span class="p">,</span><span class="w"> </span><span class="n">system</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">sent</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"terminal_reason"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"completed"</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'terminal_reason'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'result'</span><span class="p">),</span><span class="w"> </span><span class="n">stdin</span><span class="p">,</span><span class="w"> </span><span class="n">system</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'result'</span><span class="p">),</span><span class="w"> </span><span class="o">*</span><span class="n">sent</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">u</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="n">prompt</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
@@ -1047,9 +1064,14 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_agent_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The first word of an agent run's command. With ``env`` given, ``claude`` is found</span>
-<span class="sd">    here: ``Popen`` would look on the PATH of ``env``, not of this process."""</span>
+<span class="sd">    here: ``Popen`` would look on the PATH of ``env``, not of this process. It is a full</span>
+<span class="sd">    path then, also where the PATH has a relative entry: the CLI runs in another folder."""</span>
     <span class="n">executable</span> <span class="o">=</span> <span class="n">_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">executable</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">executable</span><span class="p">)</span> <span class="ow">or</span> <span class="n">executable</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">executable</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">executable</span>
+    <span class="n">rooted</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">splitdrive</span><span class="p">(</span><span class="n">found</span><span class="p">)[</span><span class="mi">1</span><span class="p">][:</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span> <span class="k">if</span> <span class="n">rooted</span> <span class="k">else</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span> <span class="n">found</span><span class="p">)</span>
 
 
 <div class="viewcode-block" id="agent_message">
@@ -1436,7 +1458,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=a0b9dbc0"></script>
+</div><script src="../../_static/documentation_options.js?v=09f9afa6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

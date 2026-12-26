@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-26 00:27 UTC** from commit f07c83e on branch master, for **aix 0.0.94** (from pyproject.toml).
+This documentation was built on **2026-12-26 01:03 UTC** from commit 16a9631 on branch master, for **aix 0.0.95** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.94) is behind the latest release on PyPI (0.0.95): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.95) is behind the latest release on PyPI (0.0.96): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f07c83edb96c0093cbe91022834c7e92d73cd646 |
+| Commit              | 16a96316b0829f387e59b7affc90545bee7d6e7f |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 51870558360                                                                   |
+| Run          | 51874561586                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | f07c83edb96c0093cbe91022834c7e92d73cd646 (in the history of the built commit) |
+| Event commit | 16a96316b0829f387e59b7affc90545bee7d6e7f (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.95, newer than the documented version (0.0.94).
+Latest release: 0.0.96, newer than the documented version (0.0.95).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout f07c83edb96c0093cbe91022834c7e92d73cd646
+git checkout 16a96316b0829f387e59b7affc90545bee7d6e7f
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

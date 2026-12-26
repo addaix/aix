@@ -4217,7 +4217,8 @@ Errors of the request are those of the <code class="docutils literal notranslate
 <li><p><strong>api_key</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – The provider’s key (default: resolved as everywhere in aix)</p></li>
 <li><p><strong>**kwargs</strong> – Additional parameters of the request (<code class="docutils literal notranslate"><span class="pre">response_format</span></code>,
 <code class="docutils literal notranslate"><span class="pre">temperature</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code>…) or of the client (<code class="docutils literal notranslate"><span class="pre">api_base</span></code> for another
-server with OpenAI’s API, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>, or a whole <code class="docutils literal notranslate"><span class="pre">client</span></code>)</p></li>
+server with OpenAI’s API, <code class="docutils literal notranslate"><span class="pre">max_retries</span></code>), or a whole <code class="docutils literal notranslate"><span class="pre">client</span></code> with its
+own settings, that is not async</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -4593,7 +4594,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=a0b9dbc0"></script>
+</div><script src="../_static/documentation_options.js?v=09f9afa6"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

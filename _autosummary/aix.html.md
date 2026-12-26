@@ -3186,7 +3186,8 @@ Errors of the request are those of the `openai` package.
   * **api_key** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The provider’s key (default: resolved as everywhere in aix)
   * **\*\*kwargs** – Additional parameters of the request (`response_format`,
     `temperature`, `timeout`…) or of the client (`api_base` for another
-    server with OpenAI’s API, `max_retries`, or a whole `client`)
+    server with OpenAI’s API, `max_retries`), or a whole `client` with its
+    own settings, that is not async
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Returns:**
