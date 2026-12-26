@@ -287,7 +287,8 @@ have not asked to see it. Three ways to turn it on, from narrowest to widest:</p
 <li><p>per call, a keyword-only callback: <code class="docutils literal notranslate"><span class="pre">chat(&quot;hi&quot;,</span> <span class="pre">on_call=print)</span></code>;</p></li>
 <li><p>per process or block, <code class="docutils literal notranslate"><span class="pre">set_call_logger(fn)</span></code> / <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">call_logger(fn):</span> <span class="pre">...</span></code>;</p></li>
 <li><p>from the environment, <code class="docutils literal notranslate"><span class="pre">AIX_CALL_LOG=/path/to/calls.jsonl</span></code> writes one JSON line per
-call with <a class="reference internal" href="#aix.calllog.jsonl_logger" title="aix.calllog.jsonl_logger"><code class="xref py py-func docutils literal notranslate"><span class="pre">jsonl_logger()</span></code></a> (the prompt and the reply are never recorded).</p></li>
+call with <a class="reference internal" href="#aix.calllog.jsonl_logger" title="aix.calllog.jsonl_logger"><code class="xref py py-func docutils literal notranslate"><span class="pre">jsonl_logger()</span></code></a> (the prompt and the reply are never recorded, and of an
+error only its type, since a message may quote them; a logger of your own gets it whole).</p></li>
 </ul>
 <p>A logger is any <code class="docutils literal notranslate"><span class="pre">fn(record:</span> <span class="pre">CallRecord)</span> <span class="pre">-&gt;</span> <span class="pre">None</span></code>. It runs after the call (for a stream,
 when the stream ends), and an exception inside it is swallowed so logging can never break
@@ -375,6 +376,8 @@ copied context).</p>
 <dt class="sig sig-object py" id="aix.calllog.jsonl_logger">
 <span class="sig-prename descclassname"><span class="pre">aix.calllog.</span></span><span class="sig-name descname"><span class="pre">jsonl_logger</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/aix/calllog.html#jsonl_logger"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#aix.calllog.jsonl_logger" title="Link to this definition">¶</a></dt>
 <dd><p>A logger that appends one JSON line per call to <code class="docutils literal notranslate"><span class="pre">path</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">error</span></code> is the type of the error alone (<code class="docutils literal notranslate"><span class="pre">&quot;RuntimeError&quot;</span></code>): its message may quote
+what was sent or answered.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference internal" href="#aix.calllog.CallRecord" title="aix.calllog.CallRecord"><code class="xref py py-class docutils literal notranslate"><span class="pre">CallRecord</span></code></a>], <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span>]</span></p>

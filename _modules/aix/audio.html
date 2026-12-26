@@ -287,9 +287,10 @@
 <span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Union</span><span class="p">,</span> <span class="n">BinaryIO</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">BinaryIO</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">mimetypes</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix.calllog</span><span class="w"> </span><span class="kn">import</span> <span class="n">logged</span> <span class="k">as</span> <span class="n">_logged</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix._litellm</span><span class="w"> </span><span class="kn">import</span> <span class="n">UNRESOLVED</span> <span class="k">as</span> <span class="n">_UNRESOLVED</span><span class="p">,</span> <span class="n">litellm_attr</span> <span class="k">as</span> <span class="n">_litellm_attr</span>
@@ -327,6 +328,7 @@
 <span class="c1"># Shipped-default constants, kept for backward compatibility. The *active*</span>
 <span class="c1"># defaults are resolved from ``aix.config`` at call time (see aix/config.py).</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">aix.credentials</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">infer_provider</span> <span class="k">as</span> <span class="n">_infer_provider</span><span class="p">,</span>
     <span class="n">resolve_api_key</span> <span class="k">as</span> <span class="n">_resolve_api_key</span><span class="p">,</span>
     <span class="n">requires_credentials</span> <span class="k">as</span> <span class="n">_requires_credentials</span><span class="p">,</span>
 <span class="p">)</span>
@@ -938,6 +940,89 @@
 
 
 
+<span class="c1">#: Arguments that set up the client, by their LiteLLM name and the ``openai`` client's own.</span>
+<span class="c1">#: Of two names for one option, the later wins.</span>
+<span class="n">_CLIENT_OPTIONS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"api_key"</span><span class="p">:</span> <span class="s2">"api_key"</span><span class="p">,</span>
+    <span class="s2">"base_url"</span><span class="p">:</span> <span class="s2">"base_url"</span><span class="p">,</span>
+    <span class="s2">"api_base"</span><span class="p">:</span> <span class="s2">"base_url"</span><span class="p">,</span>
+    <span class="s2">"organization"</span><span class="p">:</span> <span class="s2">"organization"</span><span class="p">,</span>
+    <span class="s2">"project"</span><span class="p">:</span> <span class="s2">"project"</span><span class="p">,</span>
+    <span class="s2">"max_retries"</span><span class="p">:</span> <span class="s2">"max_retries"</span><span class="p">,</span>
+    <span class="s2">"num_retries"</span><span class="p">:</span> <span class="s2">"max_retries"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_litellm_secret</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""A setting as LiteLLM reads it: from its secret manager, or the environment."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">litellm.secret_managers.main</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_secret_str</span>
+    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">get_secret_str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_openai_server</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The server LiteLLM sends an OpenAI request to when the call names none, so that a</span>
+<span class="sd">    translation goes where a transcription does.</span>
+
+<span class="sd">    Raises ``ValueError`` when that is a LiteLLM proxy: it speaks for many providers, and</span>
+<span class="sd">    the key to give it is another one, so the call has to name both.</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">litellm</span>
+
+    <span class="c1"># an older LiteLLM lacks the class, or this method of it</span>
+    <span class="n">proxy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">litellm</span><span class="p">,</span> <span class="s2">"LiteLLMProxyChatConfig"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="n">uses_proxy</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">proxy</span><span class="p">,</span> <span class="s2">"should_use_litellm_proxy_by_default"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">uses_proxy</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">uses_proxy</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"translate_audio does not use the LiteLLM proxy by itself. Pass its address "</span>
+            <span class="s2">"and key as api_base= and api_key=."</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="n">litellm</span><span class="p">,</span> <span class="s2">"api_base"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_litellm_secret</span><span class="p">(</span><span class="s2">"OPENAI_BASE_URL"</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">_litellm_secret</span><span class="p">(</span><span class="s2">"OPENAI_API_BASE"</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="s2">"https://api.openai.com/v1"</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_openai_translation</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">params</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Send a request to OpenAI's translation endpoint (``/audio/translations``).</span>
+
+<span class="sd">    Only for OpenAI models, and servers with OpenAI's API (``model="openai/&lt;name&gt;"`` with</span>
+<span class="sd">    ``api_base=``): a transcription elsewhere would come back in the original language.</span>
+<span class="sd">    """</span>
+    <span class="n">provider</span> <span class="o">=</span> <span class="s2">"openai"</span> <span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"openai/"</span><span class="p">)</span> <span class="k">else</span> <span class="n">_infer_provider</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">provider</span> <span class="o">!=</span> <span class="s2">"openai"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"translate_audio knows no translation endpoint for </span><span class="si">{</span><span class="n">model</span><span class="si">!r}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"(provider: </span><span class="si">{</span><span class="n">provider</span><span class="si">}</span><span class="s2">): only OpenAI's. Use an OpenAI model such as "</span>
+            <span class="s2">"'whisper-1', or 'openai/&lt;name&gt;' with api_base= and api_key= for a server "</span>
+            <span class="s2">"with OpenAI's API."</span>
+        <span class="p">)</span>
+    <span class="n">options</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">ours</span><span class="p">:</span> <span class="n">value</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">ours</span> <span class="ow">in</span> <span class="n">_CLIENT_OPTIONS</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">value</span> <span class="o">:=</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">client</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAI</span>
+        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+                <span class="s2">"The openai package is required for audio translation. "</span>
+                <span class="s2">"Install it with: pip install openai"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+        <span class="k">if</span> <span class="s2">"base_url"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">options</span><span class="p">:</span>
+            <span class="n">options</span><span class="p">[</span><span class="s2">"base_url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_openai_server</span><span class="p">()</span>
+        <span class="n">client</span> <span class="o">=</span> <span class="n">OpenAI</span><span class="p">(</span><span class="o">**</span><span class="n">options</span><span class="p">)</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">client</span><span class="o">.</span><span class="n">audio</span><span class="o">.</span><span class="n">translations</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"openai/"</span><span class="p">),</span> <span class="o">**</span><span class="n">params</span>
+    <span class="p">)</span>
+
+
 <div class="viewcode-block" id="translate_audio">
 <a class="viewcode-back" href="../../_autosummary/aix.audio.html#aix.translate_audio">[docs]</a>
 <span class="nd">@_logged</span><span class="p">(</span>
@@ -954,13 +1039,18 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Translate audio from any language to English.</span>
 
-<span class="sd">    Note: Currently uses Whisper's translation capability which translates to English.</span>
+<span class="sd">    The request goes to OpenAI's translation endpoint, the only one known here. A model of</span>
+<span class="sd">    another provider raises ``ValueError``, rather than give a text in the original language.</span>
+<span class="sd">    Errors of the request are those of the ``openai`` package.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        audio: Audio file path, file object, or bytes</span>
 <span class="sd">        model: Translation model (typically 'whisper-1')</span>
-<span class="sd">        prompt: Optional text to guide translation</span>
-<span class="sd">        **kwargs: Additional provider-specific parameters</span>
+<span class="sd">        prompt: Optional text (in English) to guide translation</span>
+<span class="sd">        api_key: The provider's key (default: resolved as everywhere in aix)</span>
+<span class="sd">        **kwargs: Additional parameters of the request (``response_format``,</span>
+<span class="sd">            ``temperature``, ``timeout``...) or of the client (``api_base`` for another</span>
+<span class="sd">            server with OpenAI's API, ``max_retries``, or a whole ``client``)</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Translated text in English</span>
@@ -1009,17 +1099,12 @@
 
     <span class="n">params</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
 
-    <span class="c1"># Note: LiteLLM may have a separate translation function</span>
-    <span class="c1"># For now, we use transcription with task='translate'</span>
-    <span class="c1"># This depends on provider support</span>
-    <span class="k">try</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>  <span class="c1"># LiteLLM may come to have a translation function of its own</span>
         <span class="kn">from</span><span class="w"> </span><span class="nn">litellm</span><span class="w"> </span><span class="kn">import</span> <span class="n">translation</span> <span class="k">as</span> <span class="n">_litellm_translation</span>
-
-        <span class="n">response</span> <span class="o">=</span> <span class="n">_litellm_translation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">ImportError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
-        <span class="c1"># Fallback: some models support translation via transcription</span>
-        <span class="n">params</span><span class="p">[</span><span class="s2">"task"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"translate"</span>
-        <span class="n">response</span> <span class="o">=</span> <span class="n">transcription</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">_openai_translation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">_litellm_translation</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
 
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">response</span>

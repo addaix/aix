@@ -755,7 +755,8 @@
 <span class="c1">#: Options that say how the request is made (credentials, retries, logging). Every other</span>
 <span class="c1">#: option may change the vector of a text, so it is in the cache key: one that is not</span>
 <span class="c1">#: known here costs a new request, never a vector made for something else. ``api_base``</span>
-<span class="c1">#: is one of those: two servers may give one name to different models.</span>
+<span class="c1">#: is one of those: two servers may give one name to different models. For the same reason</span>
+<span class="c1">#: the server of a ``client`` counts, though the client itself does not.</span>
 <span class="n">REQUEST_OPTIONS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
 <span class="w">    </span><span class="sd">"""</span>
 <span class="sd">    api_key api_version api_type organization region_name</span>
@@ -767,6 +768,11 @@
 <span class="p">)</span>
 <span class="c1">#: The same, by prefix.</span>
 <span class="n">REQUEST_OPTION_PREFIXES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"aws_"</span><span class="p">,</span> <span class="s2">"azure_"</span><span class="p">,</span> <span class="s2">"vertex_"</span><span class="p">,</span> <span class="s2">"litellm_"</span><span class="p">)</span>
+
+
+<span class="c1">#: Where a request goes when nothing says otherwise. A client for it leaves the key as it</span>
+<span class="c1">#: is without a client.</span>
+<span class="n">_DFLT_CLIENT_BASE_URL</span> <span class="o">=</span> <span class="s2">"https://api.openai.com/v1"</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_key_options</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
@@ -783,6 +789,9 @@
         <span class="ow">and</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">REQUEST_OPTIONS</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">REQUEST_OPTION_PREFIXES</span><span class="p">)</span>
     <span class="p">}</span>
+    <span class="n">base_url</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"client"</span><span class="p">),</span> <span class="s2">"base_url"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">base_url</span> <span class="ow">and</span> <span class="n">base_url</span> <span class="o">!=</span> <span class="n">_DFLT_CLIENT_BASE_URL</span><span class="p">:</span>
+        <span class="n">relevant</span><span class="p">[</span><span class="s2">"client.base_url"</span><span class="p">]</span> <span class="o">=</span> <span class="n">base_url</span>
     <span class="n">sent</span> <span class="o">=</span> <span class="n">truncate_segment</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">max_chars</span><span class="o">=</span><span class="n">options</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"max_chars"</span><span class="p">,</span> <span class="n">DFLT_MAX_CHARS</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">sent</span> <span class="o">!=</span> <span class="n">truncate_segment</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
         <span class="n">relevant</span><span class="p">[</span><span class="s2">"max_chars"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sent</span><span class="p">)</span>
@@ -801,7 +810,8 @@
 <span class="sd">    Uses SHA-1 over a normalized form: ``model + "\\x00" + text``. ``model=None``</span>
 <span class="sd">    is treated as the default (so cached entries are stable across runs). ``options``</span>
 <span class="sd">    are the keyword arguments of the embedding call. They are put in front of that form,</span>
-<span class="sd">    except those that only say how the request is made (:data:`REQUEST_OPTIONS`) and a</span>
+<span class="sd">    with the ``base_url`` of a ``client``, but without</span>
+<span class="sd">    those that only say how the request is made (:data:`REQUEST_OPTIONS`) and without a</span>
 <span class="sd">    ``max_chars`` that leaves ``text`` as the default does.</span>
 
 <span class="sd">    &gt;&gt;&gt; text_cache_key("hello") == text_cache_key("hello")</span>

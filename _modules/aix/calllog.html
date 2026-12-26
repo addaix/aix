@@ -278,7 +278,8 @@
 <span class="sd">- per call, a keyword-only callback: ``chat("hi", on_call=print)``;</span>
 <span class="sd">- per process or block, ``set_call_logger(fn)`` / ``with call_logger(fn): ...``;</span>
 <span class="sd">- from the environment, ``AIX_CALL_LOG=/path/to/calls.jsonl`` writes one JSON line per</span>
-<span class="sd">  call with :func:`jsonl_logger` (the prompt and the reply are never recorded).</span>
+<span class="sd">  call with :func:`jsonl_logger` (the prompt and the reply are never recorded, and of an</span>
+<span class="sd">  error only its type, since a message may quote them; a logger of your own gets it whole).</span>
 
 <span class="sd">A logger is any ``fn(record: CallRecord) -&gt; None``. It runs after the call (for a stream,</span>
 <span class="sd">when the stream ends), and an exception inside it is swallowed so logging can never break</span>
@@ -349,11 +350,18 @@
 <div class="viewcode-block" id="jsonl_logger">
 <a class="viewcode-back" href="../../_autosummary/aix.calllog.html#aix.jsonl_logger">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">jsonl_logger</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">PathLike</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CallLogger</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""A logger that appends one JSON line per call to ``path``."""</span>
+<span class="w">    </span><span class="sd">"""A logger that appends one JSON line per call to ``path``.</span>
+
+<span class="sd">    ``error`` is the type of the error alone (``"RuntimeError"``): its message may quote</span>
+<span class="sd">    what was sent or answered.</span>
+<span class="sd">    """</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">log</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">CallRecord</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">fields</span> <span class="o">=</span> <span class="n">asdict</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">fields</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">error</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">asdict</span><span class="p">(</span><span class="n">record</span><span class="p">))</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+            <span class="n">f</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="k">return</span> <span class="n">log</span></div>
 

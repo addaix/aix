@@ -486,6 +486,44 @@
     <span class="k">return</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getcwd</span><span class="p">(),</span> <span class="n">claude</span><span class="p">)</span>  <span class="c1"># not abspath: ".." may follow a symlink</span>
 
 
+<span class="c1">#: How much of what the CLI said goes into an error, and the shortest run of characters</span>
+<span class="c1">#: that counts as a quote of what was sent.</span>
+<span class="n">_SAID_CHARS</span><span class="p">,</span> <span class="n">_QUOTE_CHARS</span> <span class="o">=</span> <span class="mi">300</span><span class="p">,</span> <span class="mi">12</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_said</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="n">sent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">last</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the CLI said, for an error message: its first (or ``last``) characters, without</span>
+<span class="sd">    the runs of :data:`_QUOTE_CHARS` characters or more that quote what was ``sent`` to it.</span>
+<span class="sd">    A shorter quote, or a reworded one, stays.</span>
+
+<span class="sd">    &gt;&gt;&gt; _said("Bad request: my long private text. Try again", "This is my long private text.")</span>
+<span class="sd">    'Bad request:[...] Try again'</span>
+<span class="sd">    &gt;&gt;&gt; _said("unknown option '--foo'", "hi")</span>
+<span class="sd">    "unknown option '--foo'"</span>
+<span class="sd">    """</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="o">-</span><span class="mi">10</span> <span class="o">*</span> <span class="n">_SAID_CHARS</span> <span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="k">else</span> <span class="n">text</span><span class="p">[:</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">_SAID_CHARS</span><span class="p">]</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">_QUOTE_CHARS</span>
+    <span class="n">starts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">starts</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">n</span><span class="p">],</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">i</span><span class="p">)</span>
+    <span class="n">quoted</span> <span class="o">=</span> <span class="p">[</span><span class="kc">False</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="nb">filter</span><span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">sent</span><span class="p">):</span>
+        <span class="n">in_json</span> <span class="o">=</span> <span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="n">a</span><span class="p">)[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">form</span> <span class="ow">in</span> <span class="p">{</span><span class="n">source</span><span class="p">,</span> <span class="o">*</span><span class="n">in_json</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="n">source</span><span class="p">)[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]}:</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">form</span><span class="p">)</span> <span class="o">-</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="k">for</span> <span class="n">at</span> <span class="ow">in</span> <span class="n">starts</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">form</span><span class="p">[</span><span class="n">i</span> <span class="p">:</span> <span class="n">i</span> <span class="o">+</span> <span class="n">n</span><span class="p">],</span> <span class="p">()):</span>  <span class="c1"># marked once is enough</span>
+                    <span class="n">quoted</span><span class="p">[</span><span class="n">at</span> <span class="p">:</span> <span class="n">at</span> <span class="o">+</span> <span class="n">n</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="kc">True</span><span class="p">]</span> <span class="o">*</span> <span class="n">n</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">char</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">quoted</span><span class="p">[</span><span class="n">i</span><span class="p">]:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">char</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">i</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">quoted</span><span class="p">[</span><span class="n">i</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"[...]"</span><span class="p">)</span>
+    <span class="n">said</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">said</span><span class="p">[</span><span class="o">-</span><span class="n">_SAID_CHARS</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="k">else</span> <span class="n">said</span><span class="p">[:</span><span class="n">_SAID_CHARS</span><span class="p">]</span>
+
+
 <div class="viewcode-block" id="claude_cli_login">
 <a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.claude_cli_login">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">claude_cli_login</span><span class="p">(</span>
@@ -601,11 +639,13 @@
 
 <div class="viewcode-block" id="check_claude_cli">
 <a class="viewcode-back" href="../../_autosummary/aix.claude_cli.html#aix.claude_cli.check_claude_cli">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">check_claude_cli</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">"""Raise ``RuntimeError`` with an install hint when ``claude`` is not on PATH."""</span>
-    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_claude_cli</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">claude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise ``RuntimeError`` with an install hint when ``claude`` (a command on the PATH,</span>
+<span class="sd">    or a path) is not there to run."""</span>
+    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="s2">"at that path"</span> <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">dirname</span><span class="p">(</span><span class="n">claude</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"on your PATH"</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="s2">"The `claude-cli/` models need the Claude Code CLI (`claude`) on your PATH. "</span>
+            <span class="sa">f</span><span class="s2">"The `claude-cli/` models need the Claude Code CLI (`</span><span class="si">{</span><span class="n">claude</span><span class="si">}</span><span class="s2">`) </span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">. "</span>
             <span class="sa">f</span><span class="s2">"Install it from </span><span class="si">{</span><span class="n">CLAUDE_CLI_INSTALL_URL</span><span class="si">}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="kc">True</span></div>
@@ -671,6 +711,8 @@
 
 <span class="sd">    A CLI error</span>
 <span class="sd">    (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.</span>
+<span class="sd">    One that takes longer than ``timeout`` raises ``subprocess.TimeoutExpired``, without</span>
+<span class="sd">    what it had written.</span>
 <span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">aix.chat</span><span class="w"> </span><span class="kn">import</span> <span class="n">Completion</span><span class="p">,</span> <span class="n">Usage</span>
 
@@ -697,25 +739,29 @@
     <span class="c1"># A fresh private folder, not the shared temp dir: with --setting-sources project,</span>
     <span class="c1"># a .claude/settings.json someone planted there would be loaded (#91).</span>
     <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-claude-cli-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">neutral</span><span class="p">:</span>
-        <span class="n">proc</span> <span class="o">=</span> <span class="p">(</span><span class="n">runner</span> <span class="ow">or</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">)(</span>
-            <span class="n">argv</span><span class="p">,</span>
-            <span class="nb">input</span><span class="o">=</span><span class="n">stdin</span><span class="p">,</span>
-            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
-            <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">neutral</span><span class="p">,</span>
-            <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">proc</span> <span class="o">=</span> <span class="p">(</span><span class="n">runner</span> <span class="ow">or</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">)(</span>
+                <span class="n">argv</span><span class="p">,</span>
+                <span class="nb">input</span><span class="o">=</span><span class="n">stdin</span><span class="p">,</span>
+                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+                <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span> <span class="ow">or</span> <span class="n">neutral</span><span class="p">,</span>
+                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># its message is the whole command line</span>
+            <span class="k">raise</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">(</span><span class="n">argv</span><span class="p">[:</span><span class="mi">4</span><span class="p">],</span> <span class="n">e</span><span class="o">.</span><span class="n">timeout</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"`claude -p` returned no JSON (exit </span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">): "</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">)[:</span><span class="mi">300</span><span class="p">]</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">,</span><span class="w"> </span><span class="n">stdin</span><span class="p">,</span><span class="w"> </span><span class="n">system</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
     <span class="k">if</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"terminal_reason"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">"completed"</span><span class="p">):</span>
         <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'terminal_reason'</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'result'</span><span class="p">))[:</span><span class="mi">200</span><span class="p">]</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'terminal_reason'</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_said</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'result'</span><span class="p">),</span><span class="w"> </span><span class="n">stdin</span><span class="p">,</span><span class="w"> </span><span class="n">system</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
         <span class="p">)</span>
     <span class="n">u</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"usage"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
     <span class="n">prompt</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input_tokens"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
@@ -971,6 +1017,12 @@
         <span class="p">)</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_stop_detail</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What the CLI says of a run that stopped, in its own words."""</span>
+    <span class="n">detail</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">detail</span><span class="p">))</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">detail</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">detail</span><span class="p">)</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_cli_name</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The CLI's model name in ``claude-cli/&lt;name&gt;``; a flag-shaped or empty one is refused."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
@@ -991,6 +1043,13 @@
     <span class="n">child_env</span> <span class="o">=</span> <span class="n">plan_env</span><span class="p">(</span><span class="n">env</span><span class="p">)</span>
     <span class="n">child_env</span><span class="p">[</span><span class="s2">"ENABLE_CLAUDEAI_MCP_SERVERS"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>
     <span class="k">return</span> <span class="n">child_env</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_agent_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The first word of an agent run's command. With ``env`` given, ``claude`` is found</span>
+<span class="sd">    here: ``Popen`` would look on the PATH of ``env``, not of this process."""</span>
+    <span class="n">executable</span> <span class="o">=</span> <span class="n">_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">executable</span> <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">executable</span><span class="p">)</span> <span class="ow">or</span> <span class="n">executable</span>
 
 
 <div class="viewcode-block" id="agent_message">
@@ -1018,6 +1077,7 @@
     <span class="n">max_budget_usd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">env</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">claude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""The ``argv`` and environment of an agent run, for a caller that starts the process</span>
 <span class="sd">    itself: detached, with stdin and stdout on files, in a folder of its choosing.</span>
@@ -1033,8 +1093,9 @@
 <span class="sd">    call; ``append_system`` is added to the CLI's system prompt, where ``system``</span>
 <span class="sd">    replaces it. Run it in an empty folder: ``--setting-sources project`` loads the</span>
 <span class="sd">    settings, hooks and ``CLAUDE.md`` of the folder it runs in. ``settings`` and the folder</span>
-<span class="sd">    lift the isolation as far as they say (see :func:`claude_cli_agent`). With ``env``</span>
-<span class="sd">    given, ``claude`` is looked up on this process's ``PATH``, as the agent run does.</span>
+<span class="sd">    lift the isolation as far as they say (see :func:`claude_cli_agent`). ``claude`` names</span>
+<span class="sd">    the CLI to run, as in :func:`claude_cli_login`. With ``env``</span>
+<span class="sd">    given, it is looked up on this process's ``PATH``, as the agent run does.</span>
 
 <span class="sd">    &gt;&gt;&gt; argv, env = claude_cli_agent_command(model="claude-cli/haiku", env={"PATH": "/bin"})</span>
 <span class="sd">    &gt;&gt;&gt; os.path.basename(argv[0]), argv[1:4], env["ENABLE_CLAUDEAI_MCP_SERVERS"]</span>
@@ -1050,8 +1111,7 @@
         <span class="n">max_turns</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">max_turns</span><span class="p">),</span> <span class="n">max_budget_usd</span><span class="o">=</span><span class="n">max_budget_usd</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
         <span class="n">append_system</span><span class="o">=</span><span class="n">append_system</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-    <span class="k">if</span> <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># Popen finds argv[0] on the PATH of *env*, not of this process</span>
-        <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">_agent_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">argv</span><span class="p">,</span> <span class="n">_agent_env</span><span class="p">(</span><span class="n">env</span><span class="p">)</span></div>
 
 
@@ -1069,6 +1129,7 @@
 <span class="sd">    ended, its result. A stream with no result yet gives what happened so far (``raw``</span>
 <span class="sd">    empty); a result that is not a completed run raises :class:`AgentStopped`.</span>
 <span class="sd">    ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it is read.</span>
+<span class="sd">    The error of a stopped run says what the CLI said, which may quote the prompt.</span>
 <span class="sd">    ``messages`` is how many user messages the run was fed: the CLI ends each with a result,</span>
 <span class="sd">    so the run has ended at the ``messages``-th; the tool calls reported are those of the</span>
 <span class="sd">    last message, as in a checked run. A stop at an earlier message ends the read too (the</span>
@@ -1107,7 +1168,7 @@
         <span class="k">return</span> <span class="n">stream</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
     <span class="n">reason</span> <span class="o">=</span> <span class="n">_stop_reason</span><span class="p">(</span><span class="n">last</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">reason</span><span class="p">:</span>
-        <span class="n">detail</span> <span class="o">=</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">)</span>
+        <span class="n">detail</span> <span class="o">=</span> <span class="n">_stop_detail</span><span class="p">(</span><span class="n">last</span><span class="p">)</span>
         <span class="k">raise</span> <span class="n">AgentStopped</span><span class="p">(</span>
             <span class="sa">f</span><span class="s2">"the run stopped (</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">detail</span><span class="p">)[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">stream</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">last</span><span class="p">),</span>
@@ -1136,6 +1197,7 @@
     <span class="n">settings</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">on_tool_call</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">claude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
     <span class="n">popen</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AgentRun</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Run ``prompt`` as an agent through ``claude -p``, with only the tools you name.</span>
@@ -1170,7 +1232,8 @@
 <span class="sd">    servers) only that. A signed-in ``claude`` was measured to need ``HOME``, ``USER``,</span>
 <span class="sd">    ``LOGNAME``, ``PATH``, ``TMPDIR``, ``LANG``, ``SHELL`` and ``TERM`` (and</span>
 <span class="sd">    ``CLAUDE_CONFIG_DIR`` when set) on macOS; ``HOME`` and ``PATH`` are the minimum to</span>
-<span class="sd">    try elsewhere. ``claude`` itself is found on this process's ``PATH``. The API credential</span>
+<span class="sd">    try elsewhere. The CLI itself is found on this process's ``PATH``: ``claude`` names it</span>
+<span class="sd">    (a command, or a path), as in :func:`claude_cli_login`. The API credential</span>
 <span class="sd">    variables are removed from it too, and ``ENABLE_CLAUDEAI_MCP_SERVERS=false`` is</span>
 <span class="sd">    added, whatever you pass.</span>
 
@@ -1237,10 +1300,7 @@
             <span class="n">max_budget_usd</span><span class="o">=</span><span class="n">max_budget_usd</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
             <span class="n">append_system</span><span class="o">=</span><span class="n">append_system</span><span class="p">,</span> <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
         <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-        <span class="k">if</span> <span class="p">(</span>
-            <span class="n">env</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-        <span class="p">):</span>  <span class="c1"># Popen finds argv[0] on the PATH of *env*, not of this process</span>
-            <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">_agent_executable</span><span class="p">(</span><span class="n">claude</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
         <span class="k">with</span> <span class="nb">open</span><span class="p">(</span>
             <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">neutral</span><span class="p">,</span> <span class="s2">"stderr.txt"</span><span class="p">),</span> <span class="s2">"w+"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span>
         <span class="p">)</span> <span class="k">as</span> <span class="n">errors</span><span class="p">:</span>
@@ -1263,7 +1323,9 @@
             <span class="k">def</span><span class="w"> </span><span class="nf">said</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="n">errors</span><span class="o">.</span><span class="n">seek</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
-                    <span class="k">return</span> <span class="n">errors</span><span class="o">.</span><span class="n">read</span><span class="p">()[</span><span class="o">-</span><span class="mi">300</span><span class="p">:]</span>
+                    <span class="k">return</span> <span class="n">_said</span><span class="p">(</span>
+                        <span class="n">errors</span><span class="o">.</span><span class="n">read</span><span class="p">(),</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">append_system</span><span class="p">,</span> <span class="n">last</span><span class="o">=</span><span class="kc">True</span>
+                    <span class="p">)</span>
                 <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
                     <span class="k">return</span> <span class="s2">""</span>
 
@@ -1319,13 +1381,10 @@
             <span class="k">def</span><span class="w"> </span><span class="nf">completed</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
                 <span class="n">reason</span> <span class="o">=</span> <span class="n">_stop_reason</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">reason</span><span class="p">:</span>
-                    <span class="n">detail</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span>
-                        <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"errors"</span><span class="p">)</span>
-                        <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"subtype"</span><span class="p">)</span>
-                    <span class="p">)</span>
+                    <span class="n">detail</span> <span class="o">=</span> <span class="n">_stop_detail</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+                    <span class="n">detail</span> <span class="o">=</span> <span class="n">_said</span><span class="p">(</span><span class="n">detail</span><span class="p">,</span> <span class="n">prompt</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">append_system</span><span class="p">)</span>
                     <span class="k">raise</span> <span class="n">AgentStopped</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> stopped (</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">detail</span><span class="p">)[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> stopped (</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                         <span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">,</span> <span class="n">run</span><span class="o">=</span><span class="n">so_far</span><span class="p">(</span><span class="n">event</span><span class="p">),</span>
                     <span class="p">)</span>  <span class="c1"># fmt: skip</span>
                 <span class="k">return</span> <span class="n">event</span>

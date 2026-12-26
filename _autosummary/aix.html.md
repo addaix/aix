@@ -2556,6 +2556,9 @@ Get list of available video generation providers.
 
 A logger that appends one JSON line per call to `path`.
 
+`error` is the type of the error alone (`"RuntimeError"`): its message may quote
+what was sent or answered.
+
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`CallRecord`](aix.calllog.html.md#aix.calllog.CallRecord)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
@@ -3172,14 +3175,18 @@ Transcribe audio with detailed timestamps.
 
 Translate audio from any language to English.
 
-#### NOTE
-Currently uses Whisper’s translation capability which translates to English.
+The request goes to OpenAI’s translation endpoint, the only one known here. A model of
+another provider raises `ValueError`, rather than give a text in the original language.
+Errors of the request are those of the `openai` package.
 
 * **Parameters:**
   * **audio** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path), [`BinaryIO`](https://docs.python.org/3/library/typing.html#typing.BinaryIO), [`bytes`](https://docs.python.org/3/builtins/stdtypes.html#bytes)]) – Audio file path, file object, or bytes
   * **model** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Translation model (typically ‘whisper-1’)
-  * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional text to guide translation
-  * **\*\*kwargs** – Additional provider-specific parameters
+  * **prompt** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – Optional text (in English) to guide translation
+  * **api_key** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – The provider’s key (default: resolved as everywhere in aix)
+  * **\*\*kwargs** – Additional parameters of the request (`response_format`,
+    `temperature`, `timeout`…) or of the client (`api_base` for another
+    server with OpenAI’s API, `max_retries`, or a whole `client`)
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 * **Returns:**

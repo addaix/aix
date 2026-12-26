@@ -58,7 +58,7 @@ before the prompt is sent:
 
 | [`agent_message`](#aix.claude_cli.agent_message)(text)                                | One user message as a line of the CLI's `stream-json` input: what an agent run reads on stdin, so a prompt starting with `-` is never read as a flag.                                                                                                |
 |-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`check_claude_cli`](#aix.claude_cli.check_claude_cli)()                                 | Raise `RuntimeError` with an install hint when `claude` is not on PATH.                                                                                                                                                                              |
+| [`check_claude_cli`](#aix.claude_cli.check_claude_cli)(\*[, claude])                     | Raise `RuntimeError` with an install hint when `claude` (a command on the PATH, or a path) is not there to run.                                                                                                                                      |
 | [`claude_cli_agent`](#aix.claude_cli.claude_cli_agent)(prompt, \*, model[, system, ...]) | Run `prompt` as an agent through `claude -p`, with only the tools you name.                                                                                                                                                                          |
 | [`claude_cli_agent_command`](#aix.claude_cli.claude_cli_agent_command)(\*, model[, system, ...]) | The `argv` and environment of an agent run, for a caller that starts the process itself: detached, with stdin and stdout on files, in a folder of its choosing.                                                                                      |
 | [`claude_cli_complete`](#aix.claude_cli.claude_cli_complete)(messages, \*, model[, ...])    | Run `messages` through `claude -p` and return an [`aix.chat.Completion`](aix.html.md#aix.Completion).                                                                                                                |
@@ -199,14 +199,15 @@ reads on stdin, so a prompt starting with `-` is never read as a flag.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### aix.claude_cli.check_claude_cli()
+### aix.claude_cli.check_claude_cli(`*`, claude='claude')
 
-Raise `RuntimeError` with an install hint when `claude` is not on PATH.
+Raise `RuntimeError` with an install hint when `claude` (a command on the PATH,
+or a path) is not there to run.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### aix.claude_cli.claude_cli_agent(prompt, `*`, model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, effort=None, append_system=None, settings=None, cwd=None, on_tool_call=None, popen=None)
+### aix.claude_cli.claude_cli_agent(prompt, `*`, model, system=None, mcp_servers=None, builtin_tools=(), allowed_tools=None, expect_tools=None, max_turns=20, max_budget_usd=None, timeout=600, env=None, effort=None, append_system=None, settings=None, cwd=None, on_tool_call=None, claude='claude', popen=None)
 
 Run `prompt` as an agent through `claude -p`, with only the tools you name.
 
@@ -240,7 +241,8 @@ sees every variable of the caller. Pass a mapping to give `claude` (and so its
 servers) only that. A signed-in `claude` was measured to need `HOME`, `USER`,
 `LOGNAME`, `PATH`, `TMPDIR`, `LANG`, `SHELL` and `TERM` (and
 `CLAUDE_CONFIG_DIR` when set) on macOS; `HOME` and `PATH` are the minimum to
-try elsewhere. `claude` itself is found on this process’s `PATH`. The API credential
+try elsewhere. The CLI itself is found on this process’s `PATH`: `claude` names it
+(a command, or a path), as in [`claude_cli_login()`](#aix.claude_cli.claude_cli_login). The API credential
 variables are removed from it too, and `ENABLE_CLAUDEAI_MCP_SERVERS=false` is
 added, whatever you pass.
 
@@ -273,7 +275,7 @@ output with [`read_agent_stream()`](#aix.claude_cli.read_agent_stream).
 * **Return type:**
   [`AgentRun`](#aix.claude_cli.AgentRun)
 
-### aix.claude_cli.claude_cli_agent_command(`*`, model, system=None, append_system=None, settings=None, mcp_config=None, builtin_tools=(), allowed_tools=None, max_turns=20, max_budget_usd=None, effort=None, env=None)
+### aix.claude_cli.claude_cli_agent_command(`*`, model, system=None, append_system=None, settings=None, mcp_config=None, builtin_tools=(), allowed_tools=None, max_turns=20, max_budget_usd=None, effort=None, env=None, claude='claude')
 
 The `argv` and environment of an agent run, for a caller that starts the process
 itself: detached, with stdin and stdout on files, in a folder of its choosing.
@@ -289,8 +291,9 @@ passed through `--settings`, for permission rules and a sandbox kept outside the
 call; `append_system` is added to the CLI’s system prompt, where `system`
 replaces it. Run it in an empty folder: `--setting-sources project` loads the
 settings, hooks and `CLAUDE.md` of the folder it runs in. `settings` and the folder
-lift the isolation as far as they say (see [`claude_cli_agent()`](#aix.claude_cli.claude_cli_agent)). With `env`
-given, `claude` is looked up on this process’s `PATH`, as the agent run does.
+lift the isolation as far as they say (see [`claude_cli_agent()`](#aix.claude_cli.claude_cli_agent)). `claude` names
+the CLI to run, as in [`claude_cli_login()`](#aix.claude_cli.claude_cli_login). With `env`
+given, it is looked up on this process’s `PATH`, as the agent run does.
 
 ```pycon
 >>> argv, env = claude_cli_agent_command(model="claude-cli/haiku", env={"PATH": "/bin"})
@@ -315,6 +318,8 @@ checked is the login used. `runner` is the
 
 A CLI error
 (`is_error`, or a `terminal_reason` other than `completed`) raises `RuntimeError`.
+One that takes longer than `timeout` raises `subprocess.TimeoutExpired`, without
+what it had written.
 
 ### aix.claude_cli.claude_cli_cost(completion)
 
@@ -398,6 +403,7 @@ read while it runs or after): tool list, tool calls, session id and, once the ru
 ended, its result. A stream with no result yet gives what happened so far (`raw`
 empty); a result that is not a completed run raises [`AgentStopped`](#aix.claude_cli.AgentStopped).
 `on_tool_call` is called with each tool call (`{"name", "input"}`) as it is read.
+The error of a stopped run says what the CLI said, which may quote the prompt.
 `messages` is how many user messages the run was fed: the CLI ends each with a result,
 so the run has ended at the `messages`-th; the tool calls reported are those of the
 last message, as in a checked run. A stop at an earlier message ends the read too (the

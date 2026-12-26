@@ -603,7 +603,7 @@ result = transcribe_with_timestamps("lecture.mp3", granularity="word")
 for word in result.words:
     print(f"[{word['start']:.2f}] {word['word']}")
 
-# Translate audio to English
+# Translate audio to English (OpenAI's translation endpoint, or a server with its API)
 from aix import translate_audio
 
 english_text = translate_audio("spanish_audio.mp3")

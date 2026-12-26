@@ -5,19 +5,21 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-25 20:25 UTC** from commit <a href="https://github.com/addaix/aix/commit/67aa898de8516d491198b7e1c468809c147273ba"><code>67aa898</code></a> on branch <code>master</code>, for **aix 0.0.94** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-26 00:27 UTC** from commit <a href="https://github.com/addaix/aix/commit/f07c83edb96c0093cbe91022834c7e92d73cd646"><code>f07c83e</code></a> on branch <code>master</code>, for **aix 0.0.94** (from <code>pyproject.toml</code>).
 
-:::{note}
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+:::{warning}
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.94) is behind the latest release on PyPI (0.0.95): `pip install aix` gives newer code than these docs describe.
 :::
 
 ## Source
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/aix/commit/67aa898de8516d491198b7e1c468809c147273ba"><code>67aa898de8516d491198b7e1c468809c147273ba</code></a> |
+| Commit | <a href="https://github.com/addaix/aix/commit/f07c83edb96c0093cbe91022834c7e92d73cd646"><code>f07c83edb96c0093cbe91022834c7e92d73cd646</code></a> |
 | Branch | <code>master</code> |
-| Tags at this commit | <code>0.0.94</code> |
+| Tags at this commit | none |
 | Working tree | clean |
 | Remote | <code>https://github.com/addaix/aix</code> |
 
@@ -26,9 +28,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/aix</code> |
-| Run | <a href="https://github.com/addaix/aix/actions/runs/51842922425">51842922425</a> |
+| Run | <a href="https://github.com/addaix/aix/actions/runs/51870558360">51870558360</a> |
 | Ref | <code>refs/heads/master</code> |
-| Event commit | <code>ceb5b153423dc6822e782935d7a4e0392d9522d8</code> (in the history of the built commit) |
+| Event commit | <code>f07c83edb96c0093cbe91022834c7e92d73cd646</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +55,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/aix/0.0.94/">0.0.94</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/aix/0.0.95/">0.0.95</a>, newer than the documented version (0.0.94).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 67aa898de8516d491198b7e1c468809c147273ba
+git checkout f07c83edb96c0093cbe91022834c7e92d73cd646
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
