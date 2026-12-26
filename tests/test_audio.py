@@ -495,10 +495,14 @@ class TestTranslateAudio:
         with pytest.raises(ValueError, match=f"{name}= to your own client"):
             self._with_client("OpenAI", **{name: 3 if name == "max_retries" else "http://x.test"})
 
-    @pytest.mark.filterwarnings("error:coroutine .* was never awaited:RuntimeWarning")
     def test_an_async_client_is_refused(self):
-        with pytest.raises(TypeError, match="not async"):
-            self._with_client("AsyncOpenAI")
+        import warnings
+
+        with warnings.catch_warnings(record=True) as warned:
+            warnings.simplefilter("always")
+            with pytest.raises(TypeError, match="not async"):
+                self._with_client("AsyncOpenAI")
+        assert not [w for w in warned if "never awaited" in str(w.message)]
 
     @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
     def test_refuses_a_model_without_a_translation_endpoint(self, model):
