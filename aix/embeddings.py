@@ -494,9 +494,9 @@ def _key_options(text: str, options: Mapping[str, Any]) -> dict[str, Any]:
         and name not in REQUEST_OPTIONS
         and not name.startswith(REQUEST_OPTION_PREFIXES)
     }
-    base_url = getattr(options.get("client"), "base_url", None)
-    if base_url and str(base_url).rstrip("/") != _DFLT_CLIENT_BASE_URL:
-        relevant["client.base_url"] = str(base_url).rstrip("/")
+    base_url = str(getattr(options.get("client"), "base_url", None) or "").rstrip("/")
+    if base_url and base_url != _DFLT_CLIENT_BASE_URL:
+        relevant["client.base_url"] = base_url
     sent = truncate_segment(text, max_chars=options.get("max_chars", DFLT_MAX_CHARS))
     if sent != truncate_segment(text):
         relevant["max_chars"] = len(sent)

@@ -92,6 +92,7 @@ def test_how_the_caller_signs_in_does_not_count(option):
 
 
 def test_the_server_of_a_client_counts_and_the_client_does_not():
+    import httpx
     from openai import AzureOpenAI, OpenAI
 
     def key(client):
@@ -103,7 +104,8 @@ def test_the_server_of_a_client_counts_and_the_client_does_not():
     azure = AzureOpenAI(api_key="k", api_version="1", azure_endpoint="http://c.test")
     assert key(azure) not in {key(a), text_cache_key("hi")}
     default = OpenAI(api_key="k", base_url="https://api.openai.com/v1")
-    assert key(default) == key(object()) == text_cache_key("hi")  # as without a client
+    without = text_cache_key("hi")
+    assert key(default) == key(object()) == key(httpx.Client()) == without
 
 
 def test_the_order_of_nested_options_does_not_count():

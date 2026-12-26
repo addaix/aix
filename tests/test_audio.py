@@ -358,7 +358,12 @@ class TestTranslateAudio:
         translation.assert_called_once()
         transcription.assert_not_called()
 
-    def _translate(self, *, answer=None, **kwargs):
+    @pytest.fixture(autouse=True)
+    def _no_server_named(self, monkeypatch):
+        for name in ("BASE_URL", "API_BASE", "ORGANIZATION", "ORG_ID", "PROJECT_ID"):
+            monkeypatch.delenv(f"OPENAI_{name}", raising=False)
+
+    def _translate(self, *, answer=None, litellm_has=None, **kwargs):
         """Translate through the real ``openai`` client, to a server that is not there."""
         import sys
 
@@ -378,7 +383,8 @@ class TestTranslateAudio:
             return real(http_client=transport, **options)
 
         transcription = Mock()
-        with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
+        litellm = self._litellm_stub(**(litellm_has or {}))
+        with patch.dict(sys.modules, {"litellm": litellm}):
             with patch.object(_aix_audio, "_litellm_transcription", transcription):
                 with patch.object(openai, "OpenAI", client):
                     out = translate_audio(b"fake_audio", api_key="sk-test", **kwargs)
@@ -411,6 +417,24 @@ class TestTranslateAudio:
         body = request.read()
         assert b"whisper-large-v3" in body and b"openai/" not in body
 
+    def test_goes_where_a_transcription_goes(self, monkeypatch):
+        """The server and organization in LiteLLM's order: call, module, environment."""
+
+        def host(**kwargs):
+            _, request = self._translate(model="whisper-1", **kwargs)
+            return request.url.host, request.headers.get("openai-organization")
+
+        assert host() == ("api.openai.com", None)
+        monkeypatch.setenv("OPENAI_API_BASE", "http://old-name.test/v1")
+        monkeypatch.setenv("OPENAI_ORGANIZATION", "org-env")
+        assert host() == ("old-name.test", "org-env")
+        monkeypatch.setenv("OPENAI_BASE_URL", "http://env.test/v1")
+        assert host() == ("env.test", "org-env")
+        module = {"api_base": "http://module.test/v1", "organization": "org-module"}
+        assert host(litellm_has=module) == ("module.test", "org-module")
+        named = {"api_base": "http://call.test/v1", "organization": "org-call"}
+        assert host(litellm_has=module, **named) == ("call.test", "org-call")
+
     @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
     def test_refuses_a_model_without_a_translation_endpoint(self, model):
         import sys
@@ -418,7 +442,7 @@ class TestTranslateAudio:
         transcription = Mock()
         with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
             with patch.object(_aix_audio, "_litellm_transcription", transcription):
-                with pytest.raises(ValueError, match="no translation endpoint"):
+                with pytest.raises(ValueError, match="knows no translation endpoint"):
                     translate_audio(b"fake_audio", model=model, api_key="sk-test")
         transcription.assert_not_called()
 

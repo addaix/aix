@@ -817,3 +817,14 @@ def test_a_relative_path_to_the_cli_is_kept_from_the_folder_it_runs_in(monkeypat
     assert argv[0] == os.path.join(os.getcwd(), "bin", "claude")
     with pytest.raises(RuntimeError, match="at that path"):
         claude_cli.check_claude_cli(claude=os.path.join("bin", "claude"))
+
+
+def test_a_timeout_names_the_command_without_what_was_sent():
+    def run(argv, **kw):
+        raise subprocess.TimeoutExpired(argv, kw["timeout"], output=PRIVATE)
+
+    messages = [{"role": "system", "content": PRIVATE}, {"role": "user", "content": "hi"}]
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        claude_cli.claude_cli_complete(messages, model="claude-cli/haiku", timeout=5, runner=run)
+    assert "haiku" in str(caught.value) and "5 seconds" in str(caught.value)
+    assert "patient" not in str(caught.value) and caught.value.output is None

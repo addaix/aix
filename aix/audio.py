@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from typing import Union, BinaryIO
 from pathlib import Path
 import mimetypes
+import os
 
 from aix.calllog import logged as _logged
 from aix._litellm import UNRESOLVED as _UNRESOLVED, litellm_attr as _litellm_attr
@@ -656,6 +657,22 @@ _CLIENT_OPTIONS = {
 }
 
 
+def _openai_server() -> dict[str, str]:
+    """The server and organization LiteLLM sends OpenAI requests to when a call names
+    none, by the client's names for them: a translation goes where a transcription does."""
+    import litellm
+
+    env = os.environ.get
+    server = {
+        "base_url": getattr(litellm, "api_base", None)
+        or env("OPENAI_BASE_URL")
+        or env("OPENAI_API_BASE"),
+        "organization": getattr(litellm, "organization", None)
+        or env("OPENAI_ORGANIZATION"),
+    }
+    return {name: value for name, value in server.items() if value}
+
+
 def _openai_translation(*, model: str, client=None, **params):
     """Send a request to OpenAI's translation endpoint (``/audio/translations``).
 
@@ -665,9 +682,10 @@ def _openai_translation(*, model: str, client=None, **params):
     provider = "openai" if model.startswith("openai/") else _infer_provider(model)
     if provider != "openai":
         raise ValueError(
-            f"translate_audio has no translation endpoint for {model!r} "
-            f"(provider: {provider}). Use an OpenAI model such as 'whisper-1', or "
-            "'openai/<name>' with api_base= for a server with OpenAI's API."
+            f"translate_audio knows no translation endpoint for {model!r} "
+            f"(provider: {provider}): only OpenAI's. Use an OpenAI model such as "
+            "'whisper-1', or 'openai/<name>' with api_base= and api_key= for a server "
+            "with OpenAI's API."
         )
     options = {
         ours: params.pop(name)
@@ -682,7 +700,7 @@ def _openai_translation(*, model: str, client=None, **params):
                 "The openai package is required for audio translation. "
                 "Install it with: pip install openai"
             ) from e
-        client = OpenAI(**options)
+        client = OpenAI(**{**_openai_server(), **options})
     params = {name: value for name, value in params.items() if value is not None}
     return client.audio.translations.create(
         model=model.removeprefix("openai/"), **params
@@ -703,8 +721,8 @@ def translate_audio(
 ) -> str:
     """Translate audio from any language to English.
 
-    The request goes to OpenAI's translation endpoint. A model of a provider without one
-    raises ``ValueError``, rather than give a text in the original language.
+    The request goes to OpenAI's translation endpoint, the only one known here. A model of
+    another provider raises ``ValueError``, rather than give a text in the original language.
 
     Args:
         audio: Audio file path, file object, or bytes

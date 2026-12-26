@@ -215,8 +215,9 @@ _SAID_CHARS, _QUOTE_CHARS = 300, 12
 
 
 def _said(text: Any, *sent: Optional[str], last: bool = False) -> str:
-    """What the CLI said, for an error message: its first (or ``last``) characters, with
-    every quote of what was ``sent`` to it left out.
+    """What the CLI said, for an error message: its first (or ``last``) characters, without
+    the runs of :data:`_QUOTE_CHARS` characters or more that quote what was ``sent`` to it.
+    A shorter quote, or a reworded one, stays.
 
     >>> _said("Bad request: my long private text. Try again", "This is my long private text.")
     'Bad request:[...] Try again'
@@ -447,15 +448,18 @@ def claude_cli_complete(
     # A fresh private folder, not the shared temp dir: with --setting-sources project,
     # a .claude/settings.json someone planted there would be loaded (#91).
     with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
-        proc = (runner or subprocess.run)(
-            argv,
-            input=stdin,
-            capture_output=True,
-            text=True,
-            env=env,
-            cwd=cwd or neutral,
-            timeout=timeout,
-        )
+        try:
+            proc = (runner or subprocess.run)(
+                argv,
+                input=stdin,
+                capture_output=True,
+                text=True,
+                env=env,
+                cwd=cwd or neutral,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired as e:  # its message is the whole command line
+            raise subprocess.TimeoutExpired(argv[:4], e.timeout) from None
     try:
         data = json.loads(proc.stdout)
     except (TypeError, ValueError):
@@ -801,6 +805,7 @@ def read_agent_stream(
     ended, its result. A stream with no result yet gives what happened so far (``raw``
     empty); a result that is not a completed run raises :class:`AgentStopped`.
     ``on_tool_call`` is called with each tool call (``{"name", "input"}``) as it is read.
+    The error of a stopped run says what the CLI said, which may quote the prompt.
     ``messages`` is how many user messages the run was fed: the CLI ends each with a result,
     so the run has ended at the ``messages``-th; the tool calls reported are those of the
     last message, as in a checked run. A stop at an earlier message ends the read too (the
