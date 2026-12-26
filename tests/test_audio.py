@@ -459,6 +459,47 @@ class TestTranslateAudio:
             self._host(litellm_has=has)
         assert self._host(litellm_has=has, api_base="http://gateway.test") == "gateway.test"
 
+    def _with_client(self, kind, **kwargs):
+        """Translate with a client of the caller's; what its server was sent."""
+        import sys
+
+        import httpx
+
+        sent = []
+
+        def server(request):
+            sent.append(request)
+            return httpx.Response(200, json={"text": "hello"})
+
+        http = {"OpenAI": httpx.Client, "AsyncOpenAI": httpx.AsyncClient}[kind]
+        import openai
+
+        client = getattr(openai, kind)(
+            api_key="sk-own", base_url="http://own.test/v1",
+            http_client=http(transport=httpx.MockTransport(server)),
+        )
+        with patch.dict(sys.modules, {"litellm": self._litellm_stub()}):
+            with patch.object(_aix_audio, "_litellm_transcription", Mock()):
+                out = translate_audio(
+                    b"fake_audio", model="whisper-1", api_key="sk-test", client=client, **kwargs
+                )
+        return out, sent
+
+    def test_a_client_of_the_caller_s_is_used_as_it_is(self):
+        out, (request,) = self._with_client("OpenAI", timeout=5, api_base=None)
+        assert out == "hello" and request.url.host == "own.test"
+        assert request.headers["authorization"] == "Bearer sk-own"
+
+    @pytest.mark.parametrize("name", ["api_base", "base_url", "organization", "max_retries"])
+    def test_a_client_and_the_settings_of_one_are_refused_together(self, name):
+        with pytest.raises(ValueError, match=f"{name}= to your own client"):
+            self._with_client("OpenAI", **{name: 3 if name == "max_retries" else "http://x.test"})
+
+    @pytest.mark.filterwarnings("error")
+    def test_an_async_client_is_refused(self):
+        with pytest.raises(TypeError, match="not async"):
+            self._with_client("AsyncOpenAI")
+
     @pytest.mark.parametrize("model", ["groq/whisper-large-v3", "deepgram/nova-2", "no-such-model"])
     def test_refuses_a_model_without_a_translation_endpoint(self, model):
         import sys

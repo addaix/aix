@@ -841,3 +841,33 @@ def test_a_quote_is_known_in_the_forms_the_cli_writes():
     listed = {"errors": ["it's 'my' long prompt", "second"], "subtype": "error"}
     assert claude_cli._stop_detail(listed) == "it's 'my' long prompt; second"
     assert claude_cli._said(claude_cli._stop_detail(listed), "it's 'my' long prompt") == "[...]; second"
+
+
+@pytest.mark.parametrize("glued", [False, True])
+def test_an_error_does_not_quote_a_system_prompt_sent_as_an_extra_argument(glued):
+    flag, config = "--append-system-prompt", "a-config-file-of-ours.json"
+    args = [f"{flag}={PRIVATE}"] if glued else [flag, PRIVATE]
+
+    def run(argv, **kw):
+        assert PRIVATE in " ".join(argv)
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=f"cannot read {config}: {PRIVATE}")
+
+    with pytest.raises(RuntimeError) as e:
+        claude_cli.claude_cli_complete(
+            [{"role": "user", "content": "hi"}], model="claude-cli/haiku", runner=run,
+            extra_args=[*args, "--mcp-config", config],
+        )
+    assert "Mrs Example" not in str(e.value) and config in str(e.value)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="an executable file has another name there")
+def test_with_env_the_cli_is_a_full_path_also_on_a_relative_path_entry(tmp_path, monkeypatch):
+    (tmp_path / "bin").mkdir()
+    fake = tmp_path / "bin" / "claude"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "bin")
+    assert claude_cli._agent_executable("claude", {}) == str(fake)
+    assert claude_cli._agent_executable("claude", None) == "claude"
+    assert claude_cli._agent_executable("not-there", {}) == "not-there"

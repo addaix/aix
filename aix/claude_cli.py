@@ -214,6 +214,22 @@ def _executable(claude: str) -> str:
 _SAID_CHARS, _QUOTE_CHARS = 300, 12
 
 
+def _texts_in(args: Iterable[Any]) -> list[str]:
+    """The system prompts among the CLI arguments ``args``, for :func:`_said`.
+
+    >>> _texts_in(["--append-system-prompt", "Be brief.", "--mcp-config", "x.json"])
+    ['Be brief.']
+    >>> _texts_in(["--system-prompt=Be kind."])
+    ['Be kind.']
+    """
+    args = [str(arg) for arg in args]
+    texts = []
+    for flag in ("--system-prompt", "--append-system-prompt"):
+        texts += [text for name, text in zip(args, args[1:]) if name == flag]
+        texts += [a[len(flag) + 1 :] for a in args if a.startswith(f"{flag}=")]
+    return texts
+
+
 def _said(text: Any, *sent: Optional[str], last: bool = False) -> str:
     """What the CLI said, for an error message: its first (or ``last``) characters, without
     the runs of :data:`_QUOTE_CHARS` characters or more that quote what was ``sent`` to it.
@@ -438,6 +454,7 @@ def claude_cli_complete(
     if effort_args and "--effort" in extra_args:
         raise ValueError("Pass the effort once: `effort=`, not also in `extra_args`.")
     system, stdin = _split_messages(messages)
+    sent = [stdin, system, *_texts_in(extra_args)]
     argv = [
         _executable(claude), "-p", "--model", name, "--output-format", "json",
         "--no-session-persistence", "--tools", "", "--strict-mcp-config",
@@ -468,12 +485,12 @@ def claude_cli_complete(
     except (TypeError, ValueError):
         raise RuntimeError(
             f"`claude -p` returned no JSON (exit {proc.returncode}): "
-            f"{_said(proc.stderr or proc.stdout or '', stdin, system)!r}"
+            f"{_said(proc.stderr or proc.stdout or '', *sent)!r}"
         ) from None
     if data.get("is_error") or data.get("terminal_reason") not in (None, "completed"):
         raise RuntimeError(
             f"{model}: {data.get('terminal_reason')} "
-            f"{_said(data.get('result'), stdin, system)!r}"
+            f"{_said(data.get('result'), *sent)!r}"
         )
     u = data.get("usage") or {}
     prompt = int(u.get("input_tokens") or 0)
@@ -740,9 +757,14 @@ def _agent_env(env: Optional[Mapping[str, str]]) -> dict[str, str]:
 
 def _agent_executable(claude: str, env: Optional[Mapping[str, str]]) -> str:
     """The first word of an agent run's command. With ``env`` given, ``claude`` is found
-    here: ``Popen`` would look on the PATH of ``env``, not of this process."""
+    here: ``Popen`` would look on the PATH of ``env``, not of this process. It is a full
+    path then, also where the PATH has a relative entry: the CLI runs in another folder."""
     executable = _executable(claude)
-    return executable if env is None else shutil.which(executable) or executable
+    found = None if env is None else shutil.which(executable)
+    if found is None:
+        return executable
+    rooted = os.path.splitdrive(found)[1][:1] in ("/", os.sep)
+    return found if rooted else os.path.join(os.getcwd(), found)
 
 
 def agent_message(text: str) -> str:

@@ -18,6 +18,7 @@ Examples:
 from collections.abc import Iterable
 from typing import BinaryIO, Optional, Union
 from pathlib import Path
+import inspect
 import mimetypes
 import os
 
@@ -706,6 +707,17 @@ def _openai_translation(*, model: str, client=None, **params):
             "'whisper-1', or 'openai/<name>' with api_base= and api_key= for a server "
             "with OpenAI's API."
         )
+    if client is not None:
+        ignored = [
+            f"{name}="
+            for name in _CLIENT_OPTIONS
+            if name != "api_key" and params.get(name) not in (None, "")
+        ]
+        if ignored:
+            raise ValueError(
+                f"Give {', '.join(ignored)} to your own client: with client=, "
+                "translate_audio uses it as it is."
+            )
     options = {
         ours: value
         for name, ours in _CLIENT_OPTIONS.items()
@@ -723,9 +735,15 @@ def _openai_translation(*, model: str, client=None, **params):
             options["base_url"] = _openai_server()
         client = OpenAI(**options)
     params = {name: value for name, value in params.items() if value is not None}
-    return client.audio.translations.create(
+    response = client.audio.translations.create(
         model=model.removeprefix("openai/"), **params
     )
+    if inspect.iscoroutine(response):
+        response.close()  # nothing was sent yet
+        raise TypeError(
+            "translate_audio needs a client that is not async, such as openai.OpenAI()."
+        )
+    return response
 
 
 @_logged(
@@ -753,7 +771,8 @@ def translate_audio(
         api_key: The provider's key (default: resolved as everywhere in aix)
         **kwargs: Additional parameters of the request (``response_format``,
             ``temperature``, ``timeout``...) or of the client (``api_base`` for another
-            server with OpenAI's API, ``max_retries``, or a whole ``client``)
+            server with OpenAI's API, ``max_retries``), or a whole ``client`` with its
+            own settings, that is not async
 
     Returns:
         Translated text in English
