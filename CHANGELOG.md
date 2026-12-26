@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.95] - 2026-12-26
+
+- Errors and the call log quote less; claude= for the agent functions; translate_audio reaches the translation endpoint ([#150](https://github.com/addaix/aix/pull/150))
+
 ## [0.0.94] - 2026-12-25
 
 - Image edits and variations use their own endpoints; cache keys and settings count ([#145](https://github.com/addaix/aix/pull/145))
