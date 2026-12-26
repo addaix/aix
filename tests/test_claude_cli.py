@@ -843,14 +843,19 @@ def test_a_quote_is_known_in_the_forms_the_cli_writes():
     assert claude_cli._said(claude_cli._stop_detail(listed), "it's 'my' long prompt") == "[...]; second"
 
 
+@pytest.mark.parametrize("in_json", [False, True])
 @pytest.mark.parametrize("glued", [False, True])
-def test_an_error_does_not_quote_a_system_prompt_sent_as_an_extra_argument(glued):
-    flag, config = "--append-system-prompt", "a-config-file-of-ours.json"
+@pytest.mark.parametrize("flag", ["--append-system-prompt", "--system-prompt"])
+def test_an_error_does_not_quote_a_system_prompt_sent_as_an_extra_argument(flag, glued, in_json):
+    config = "a-config-file-of-ours.json"
     args = [f"{flag}={PRIVATE}"] if glued else [flag, PRIVATE]
 
     def run(argv, **kw):
         assert PRIVATE in " ".join(argv)
-        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=f"cannot read {config}: {PRIVATE}")
+        said = f"cannot read {config}: {PRIVATE}"
+        if in_json:
+            return subprocess.CompletedProcess(argv, 1, stdout=_reply(is_error=True, result=said), stderr="")
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=said)
 
     with pytest.raises(RuntimeError) as e:
         claude_cli.claude_cli_complete(

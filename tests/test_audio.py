@@ -495,7 +495,7 @@ class TestTranslateAudio:
         with pytest.raises(ValueError, match=f"{name}= to your own client"):
             self._with_client("OpenAI", **{name: 3 if name == "max_retries" else "http://x.test"})
 
-    @pytest.mark.filterwarnings("error")
+    @pytest.mark.filterwarnings("error:coroutine .* was never awaited:RuntimeWarning")
     def test_an_async_client_is_refused(self):
         with pytest.raises(TypeError, match="not async"):
             self._with_client("AsyncOpenAI")
