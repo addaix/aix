@@ -423,6 +423,8 @@ def claude_cli_complete(
 
     A CLI error
     (``is_error``, or a ``terminal_reason`` other than ``completed``) raises ``RuntimeError``.
+    One that takes longer than ``timeout`` raises ``subprocess.TimeoutExpired``, without
+    what it had written.
     """
     from aix.chat import Completion, Usage
 

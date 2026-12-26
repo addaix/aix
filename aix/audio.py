@@ -676,8 +676,10 @@ def _openai_server() -> str:
     """
     import litellm
 
+    # an older LiteLLM lacks the class, or this method of it
     proxy = getattr(litellm, "LiteLLMProxyChatConfig", None)
-    if proxy is not None and proxy.should_use_litellm_proxy_by_default():
+    uses_proxy = getattr(proxy, "should_use_litellm_proxy_by_default", None)
+    if uses_proxy is not None and uses_proxy():
         raise ValueError(
             "translate_audio does not use the LiteLLM proxy by itself. Pass its address "
             "and key as api_base= and api_key=."
@@ -742,6 +744,7 @@ def translate_audio(
 
     The request goes to OpenAI's translation endpoint, the only one known here. A model of
     another provider raises ``ValueError``, rather than give a text in the original language.
+    Errors of the request are those of the ``openai`` package.
 
     Args:
         audio: Audio file path, file object, or bytes

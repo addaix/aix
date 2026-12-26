@@ -447,6 +447,10 @@ class TestTranslateAudio:
         )
         assert self._host() == "vault.test"
 
+    def test_a_litellm_without_the_proxy_switch_is_fine(self):
+        has = {"LiteLLMProxyChatConfig": type("Old", (), {})}
+        assert self._host(litellm_has=has) == "api.openai.com"
+
     def test_a_litellm_proxy_has_to_be_named(self):
         proxy = Mock()
         proxy.should_use_litellm_proxy_by_default.return_value = True
