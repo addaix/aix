@@ -431,9 +431,10 @@ def _claude_cli_route(prompt, model, **params):
     model = resolve_model(model or _get_config().chat.model)
     if not is_claude_cli_model(model):
         return None
-    effort = params.pop("effort", None)  # the one extra keyword the CLI honours
+    # the extra keywords the CLI honours
+    honoured = {k: params.pop(k, None) for k in ("effort", "cli_context")}
     refuse_unsupported(**params)
-    return claude_cli_complete(_normalize_prompt(prompt), model=model, effort=effort)
+    return claude_cli_complete(_normalize_prompt(prompt), model=model, **honoured)
 
 
 _OUTPUT_CAP_KEYS = ("max_tokens", "max_completion_tokens")
@@ -539,7 +540,8 @@ def _provider_kwargs(kwargs: dict) -> dict:
     ``reasoning_effort``, so here it becomes that. The value is passed as given: which
     levels a provider accepts (``minimal``, ``low``, ``medium``, ``high``, ...) is its
     to say, and it refuses the rest. ``reasoning_effort`` keeps working; giving both
-    raises ``ValueError``.
+    raises ``ValueError``. ``cli_context`` is for ``claude-cli/`` models alone and is left
+    out: an API model is sent the messages as they are.
 
     >>> _provider_kwargs({"effort": "low", "top_p": 0.5})
     {'top_p': 0.5, 'reasoning_effort': 'low'}
@@ -550,9 +552,9 @@ def _provider_kwargs(kwargs: dict) -> dict:
         ...
     ValueError: Pass the effort once: `effort=` or `reasoning_effort=`, not both.
     """
-    if "effort" not in kwargs:
-        return kwargs
-    rest = dict(kwargs)
+    rest = {k: v for k, v in kwargs.items() if k != "cli_context"}
+    if "effort" not in rest:
+        return rest
     effort = rest.pop("effort")
     if "reasoning_effort" in rest:
         raise ValueError(
@@ -682,6 +684,9 @@ def chat(
         **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``
             (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed
             to LiteLLM's ``reasoning_effort`` for every other model.
+            ``cli_context=False`` leaves out most of what the Claude Code CLI adds to
+            the messages of a ``claude-cli/`` model (see :mod:`aix.claude_cli`); other
+            models ignore it.
 
     Returns:
         If stream=False: Complete response as string
@@ -838,6 +843,9 @@ def complete(
         **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``
             (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed
             to LiteLLM's ``reasoning_effort`` for every other model.
+            ``cli_context=False`` leaves out most of what the Claude Code CLI adds to
+            the messages of a ``claude-cli/`` model (see :mod:`aix.claude_cli`); other
+            models ignore it.
 
     Returns:
         A :class:`Completion`.

@@ -21,6 +21,26 @@ keychain read that finds the subscription login. A caller that must stay on the 
 check the login first with :func:`claude_cli_login`. The call runs in a fresh private
 temporary folder with no tools, MCP servers, slash commands or session persistence.
 
+**The model reads more than your messages.** Read from the requests of Claude Code
+2.1.358 (another version may differ), the CLI adds, with the flags used here:
+
+- one line saying that the model is a Claude agent, and a billing line with the version;
+- its default system prompt (about 10,000 characters), unless there is a system message,
+  which replaces it (and only it);
+- the e-mail address of the signed-in account, in a turn before yours;
+- an environment block after your turn: the working folder and whether it is a git
+  repository, the platform, shell and OS version, advice on handling files, the model's
+  name and knowledge cutoff, and the day's date;
+- the ``CLAUDE.md`` of ``cwd``, when you pass one.
+
+So the same prompt can be answered differently on another day, machine or account, which
+matters for measurements and for a prompt meant to hold nothing but a prepared text.
+``cli_context=False`` (on :func:`aix.chat`, :func:`aix.complete` and
+:func:`claude_cli_complete`) leaves out the default system prompt, the environment block
+with the date, and ``CLAUDE.md``. **The two lines of the first item and the account's
+e-mail address stay**: no flag or variable that removes the address was found. Where it must not be
+there, use an API model. An agent run (below) gets the same additions.
+
 A run that needs tools is :func:`claude_cli_agent`: the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
 turns, spend and time, and the tool list the run really had, which can be checked
@@ -326,6 +346,17 @@ def claude_cli_login(
     return {"method": method, "plan": plan if isinstance(plan, str) else None}
 
 
+#: What ``cli_context=False`` sets in the ``claude`` child: the CLI's own switches for the
+#: environment block, the day's date and the ``CLAUDE.md`` files. The first two are not in
+#: its documentation; each was checked on the requests of Claude Code 2.1.358. A CLI that
+#: does not know one ignores it, so recheck them when the CLI changes.
+NO_CONTEXT_ENV = {
+    "CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO": "1",
+    "CLAUDE_CODE_DISABLE_CURRENT_DATE": "1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+}
+
+
 #: ``chat``/``complete`` arguments the CLI cannot honour: refused, not dropped.
 UNSUPPORTED_PARAMS = (
     "temperature",
@@ -424,6 +455,7 @@ def claude_cli_complete(
     cwd: Optional[str] = None,
     extra_args: Iterable[str] = (),
     effort: Optional[str] = None,
+    cli_context: Optional[bool] = True,
     claude: str = "claude",
     runner: Optional[Callable[..., Any]] = None,
 ):
@@ -432,7 +464,10 @@ def claude_cli_complete(
     ``model`` is ``"claude-cli/<name>"`` (``haiku``, ``sonnet``, ``opus`` or a full id).
     ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's
     reasoning budget through ``--effort``; any other value raises ``ValueError`` before
-    the CLI starts. ``claude`` names the CLI to run, as in :func:`claude_cli_login`: give
+    the CLI starts. ``cli_context=False`` leaves out what the CLI adds to the messages, as
+    far as it can: not the account's e-mail address (the module's docstring lists what is
+    added and what stays); ``None`` is the default, ``True``. ``claude`` names the CLI to
+    run, as in :func:`claude_cli_login`: give
     both the same one (and the login check no ``env`` of its own), so that the login
     checked is the login used. ``runner`` is the
     ``subprocess.run`` seam (default: looked up at call time).
@@ -461,10 +496,17 @@ def claude_cli_complete(
         "--disable-slash-commands", "--setting-sources", "project",
         *effort_args, *extra_args,
     ]  # fmt: skip
-    if system:
-        argv += ["--system-prompt", system]
     # A credential would bill the API, a routing variable send the call elsewhere.
     env = plan_env()
+    if cli_context is None:
+        cli_context = True
+    if not cli_context:
+        env.update(NO_CONTEXT_ENV)
+    given = {str(arg).partition("=")[0] for arg in extra_args}
+    if system or not (
+        cli_context or given & {"--system-prompt", "--system-prompt-file"}
+    ):
+        argv += ["--system-prompt", system]  # an empty one leaves out the CLI's default
     # A fresh private folder, not the shared temp dir: with --setting-sources project,
     # a .claude/settings.json someone planted there would be loaded (#91).
     with tempfile.TemporaryDirectory(prefix="aix-claude-cli-") as neutral:
