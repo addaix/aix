@@ -876,3 +876,64 @@ def test_with_env_the_cli_is_a_full_path_also_on_a_relative_path_entry(tmp_path,
     assert claude_cli._agent_executable("claude", {}) == str(fake)
     assert claude_cli._agent_executable("claude", None) == "claude"
     assert claude_cli._agent_executable("not-there", {}) == "not-there"
+
+
+# -- what the CLI adds to the messages, and leaving it out (#153) ---------------------
+
+
+def _value(argv, flag):
+    return argv[argv.index(flag) + 1]
+
+
+@pytest.mark.parametrize("call", [aix.chat, aix.complete])
+def test_without_the_cli_context_the_added_blocks_are_switched_off(fake_cli, call):
+    before = dict(os.environ)
+    call("hi", model="claude-cli/haiku", cli_context=False)
+    assert dict(os.environ) == before  # set for this child alone, not for later calls
+    argv, kw = fake_cli[0]
+    assert argv.count("--system-prompt") == 1 and _value(argv, "--system-prompt") == ""
+    for name in (
+        "CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO",
+        "CLAUDE_CODE_DISABLE_CURRENT_DATE",
+        "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+    ):
+        assert kw["env"][name] == "1"
+    assert "ANTHROPIC_API_KEY" not in kw["env"] and "PATH" in kw["env"]
+
+
+def test_without_the_cli_context_the_callers_system_message_is_the_system_prompt(fake_cli):
+    messages = [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "hi"}]
+    aix.complete(messages, model="claude-cli/haiku", cli_context=False)
+    argv = fake_cli[0][0]
+    assert argv.count("--system-prompt") == 1
+    assert _value(argv, "--system-prompt") == "Be brief."
+
+
+@pytest.mark.parametrize("kw", [{}, {"cli_context": True}, {"cli_context": None}])
+def test_by_default_a_call_is_what_it_was(fake_cli, monkeypatch, kw):
+    for name in claude_cli.NO_CONTEXT_ENV:
+        monkeypatch.delenv(name, raising=False)
+    aix.chat("hi", model="claude-cli/haiku", **kw)
+    argv, run_kw = fake_cli[0]
+    assert "--system-prompt" not in argv
+    assert not set(claude_cli.NO_CONTEXT_ENV) & set(run_kw["env"])
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--system-prompt", "Mine."], ["--system-prompt=Mine."], ["--system-prompt-file", "p.txt"]],
+)
+def test_a_system_prompt_in_the_extra_arguments_is_not_emptied(fake_cli, extra):
+    claude_cli.claude_cli_complete(
+        [{"role": "user", "content": "hi"}],
+        model="claude-cli/haiku", extra_args=extra, cli_context=False,
+    )  # fmt: skip
+    argv = fake_cli[0][0]
+    assert "" not in argv[argv.index("--disable-slash-commands") :]
+    assert [a for a in argv if a.startswith("--system-prompt")] == [extra[0]]
+
+
+def test_an_api_model_is_never_sent_cli_context():
+    from aix.chat import _provider_kwargs
+
+    assert _provider_kwargs({"cli_context": False, "top_p": 0.5}) == {"top_p": 0.5}
