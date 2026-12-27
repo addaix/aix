@@ -9,6 +9,10 @@ published to PyPI). Entries are commit subjects and PR titles, verbatim.
 ## [Unreleased]
 
 
+## [0.0.97] - 2026-12-27
+
+- claude-cli/ models: say what the CLI adds to a call, and cli_context=False to leave it out ([#154](https://github.com/addaix/aix/pull/154))
+
 ## [0.0.96] - 2026-12-26
 
 - translate_audio with a client of your own, and small gaps in claude_cli ([#152](https://github.com/addaix/aix/pull/152))
