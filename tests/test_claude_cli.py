@@ -887,7 +887,9 @@ def _value(argv, flag):
 
 @pytest.mark.parametrize("call", [aix.chat, aix.complete])
 def test_without_the_cli_context_the_added_blocks_are_switched_off(fake_cli, call):
+    before = dict(os.environ)
     call("hi", model="claude-cli/haiku", cli_context=False)
+    assert dict(os.environ) == before  # set for this child alone, not for later calls
     argv, kw = fake_cli[0]
     assert argv.count("--system-prompt") == 1 and _value(argv, "--system-prompt") == ""
     for name in (

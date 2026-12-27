@@ -21,25 +21,29 @@ keychain read that finds the subscription login. A caller that must stay on the 
 check the login first with :func:`claude_cli_login`. The call runs in a fresh private
 temporary folder with no tools, MCP servers, slash commands or session persistence.
 
-**The model reads more than your messages.** Read from the requests of Claude Code
-2.1.358 (another version may differ), the CLI adds, with the flags used here:
+**The model reads more than your messages.** This is what was seen in the requests of
+Claude Code 2.1.358 with the flags used here, not a guarantee (it changes with the CLI):
 
-- one line saying that the model is a Claude agent, and a billing line with the version;
+- two short lines: that the model is a Claude agent, and a billing line with the version;
 - its default system prompt (about 10,000 characters), unless there is a system message,
   which replaces it (and only it);
 - the e-mail address of the signed-in account, in a turn before yours;
 - an environment block after your turn: the working folder and whether it is a git
   repository, the platform, shell and OS version, advice on handling files, the model's
   name and knowledge cutoff, and the day's date;
-- the ``CLAUDE.md`` of ``cwd``, when you pass one.
+- in some requests, a line with the number of tokens left;
+- when you pass a ``cwd``: the ``CLAUDE.md`` files and ``.claude/rules`` that apply there
+  (parent folders' too), and what the hooks of its ``.claude/settings.json`` print.
 
 So the same prompt can be answered differently on another day, machine or account, which
 matters for measurements and for a prompt meant to hold nothing but a prepared text.
 ``cli_context=False`` (on :func:`aix.chat`, :func:`aix.complete` and
 :func:`claude_cli_complete`) leaves out the default system prompt, the environment block
-with the date, and ``CLAUDE.md``. **The two lines of the first item and the account's
-e-mail address stay**: no flag or variable that removes the address was found. Where it must not be
-there, use an API model. An agent run (below) gets the same additions.
+with the date, and the ``CLAUDE.md`` and rules files. **The rest stays: the two short
+lines, the account's e-mail address, the tokens line when there is one, and the hooks of
+a** ``cwd`` **you pass.** No switch that removes the address from a call on the stored
+login was found. Where it must not be there, use an API model. An agent run (below) gets
+the same additions.
 
 A run that needs tools is :func:`claude_cli_agent`: the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
@@ -498,14 +502,12 @@ def claude_cli_complete(
     ]  # fmt: skip
     # A credential would bill the API, a routing variable send the call elsewhere.
     env = plan_env()
-    if cli_context is None:
-        cli_context = True
-    if not cli_context:
+    bare = cli_context is not None and not cli_context
+    if bare:
         env.update(NO_CONTEXT_ENV)
     given = {str(arg).partition("=")[0] for arg in extra_args}
-    if system or not (
-        cli_context or given & {"--system-prompt", "--system-prompt-file"}
-    ):
+    own_prompt = given & {"--system-prompt", "--system-prompt-file"}
+    if system or (bare and not own_prompt):
         argv += ["--system-prompt", system]  # an empty one leaves out the CLI's default
     # A fresh private folder, not the shared temp dir: with --setting-sources project,
     # a .claude/settings.json someone planted there would be loaded (#91).
