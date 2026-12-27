@@ -2479,7 +2479,10 @@ complete response as string.</p></li>
 model, the caller and the outcome (opt-in call log, see <a class="reference internal" href="aix.calllog.html#module-aix.calllog" title="aix.calllog"><code class="xref py py-mod docutils literal notranslate"><span class="pre">aix.calllog</span></code></a>).</p></li>
 <li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM. <code class="docutils literal notranslate"><span class="pre">effort</span></code>
 (the reasoning budget: <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> models send <code class="docutils literal notranslate"><span class="pre">--effort</span></code>) is renamed
-to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.</p></li>
+to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.
+<code class="docutils literal notranslate"><span class="pre">cli_context=False</span></code> leaves out most of what the Claude Code CLI adds to
+the messages of a <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> model (see <a class="reference internal" href="aix.claude_cli.html#module-aix.claude_cli" title="aix.claude_cli"><code class="xref py py-mod docutils literal notranslate"><span class="pre">aix.claude_cli</span></code></a>); other
+models ignore it.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -2723,7 +2726,10 @@ invalid choice, showing the model its error (<code class="docutils literal notra
 <li><p><strong>api_key</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>) – Explicit API key; otherwise resolved as for <a class="reference internal" href="#aix.chat" title="aix.chat"><code class="xref py py-func docutils literal notranslate"><span class="pre">chat()</span></code></a>.</p></li>
 <li><p><strong>**kwargs</strong> – Additional provider-specific parameters passed to LiteLLM. <code class="docutils literal notranslate"><span class="pre">effort</span></code>
 (the reasoning budget: <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> models send <code class="docutils literal notranslate"><span class="pre">--effort</span></code>) is renamed
-to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.</p></li>
+to LiteLLM’s <code class="docutils literal notranslate"><span class="pre">reasoning_effort</span></code> for every other model.
+<code class="docutils literal notranslate"><span class="pre">cli_context=False</span></code> leaves out most of what the Claude Code CLI adds to
+the messages of a <code class="docutils literal notranslate"><span class="pre">claude-cli/</span></code> model (see <a class="reference internal" href="aix.claude_cli.html#module-aix.claude_cli" title="aix.claude_cli"><code class="xref py py-mod docutils literal notranslate"><span class="pre">aix.claude_cli</span></code></a>); other
+models ignore it.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -4594,7 +4600,7 @@ block keeps the scope for its lifetime.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=09f9afa6"></script>
+</div><script src="../_static/documentation_options.js?v=2948354d"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

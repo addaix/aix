@@ -292,6 +292,30 @@
 <span class="sd">check the login first with :func:`claude_cli_login`. The call runs in a fresh private</span>
 <span class="sd">temporary folder with no tools, MCP servers, slash commands or session persistence.</span>
 
+<span class="sd">**The model reads more than your messages.** This is what was seen in the requests of</span>
+<span class="sd">Claude Code 2.1.358 with the flags used here, not a guarantee (it changes with the CLI):</span>
+
+<span class="sd">- two short lines: that the model is a Claude agent, and a billing line with the version;</span>
+<span class="sd">- its default system prompt (about 10,000 characters), unless there is a system message,</span>
+<span class="sd">  which replaces it (and only it);</span>
+<span class="sd">- the e-mail address of the signed-in account, in a turn before yours;</span>
+<span class="sd">- an environment block after your turn: the working folder and whether it is a git</span>
+<span class="sd">  repository, the platform, shell and OS version, advice on handling files, the model's</span>
+<span class="sd">  name and knowledge cutoff, and the day's date;</span>
+<span class="sd">- in some requests, a line with the number of tokens left;</span>
+<span class="sd">- when you pass a ``cwd``: the ``CLAUDE.md`` files and ``.claude/rules`` that apply there</span>
+<span class="sd">  (parent folders' too), and what the hooks of its ``.claude/settings.json`` print.</span>
+
+<span class="sd">So the same prompt can be answered differently on another day, machine or account, which</span>
+<span class="sd">matters for measurements and for a prompt meant to hold nothing but a prepared text.</span>
+<span class="sd">``cli_context=False`` (on :func:`aix.chat`, :func:`aix.complete` and</span>
+<span class="sd">:func:`claude_cli_complete`) leaves out the default system prompt, the environment block</span>
+<span class="sd">with the date, and the ``CLAUDE.md`` and rules files. **The rest stays: the two short</span>
+<span class="sd">lines, the account's e-mail address, the tokens line when there is one, and the hooks of</span>
+<span class="sd">a** ``cwd`` **you pass.** No switch that removes the address from a call on the stored</span>
+<span class="sd">login was found. Where it must not be there, use an API model. An agent run (below) gets</span>
+<span class="sd">the same additions.</span>
+
 <span class="sd">A run that needs tools is :func:`claude_cli_agent`: the same CLI with a set of tools you</span>
 <span class="sd">name (the tools of MCP servers you pass, built-in tools only on request), limits on</span>
 <span class="sd">turns, spend and time, and the tool list the run really had, which can be checked</span>
@@ -606,6 +630,17 @@
 
 
 
+<span class="c1">#: What ``cli_context=False`` sets in the ``claude`` child: the CLI's own switches for the</span>
+<span class="c1">#: environment block, the day's date and the ``CLAUDE.md`` files. The first two are not in</span>
+<span class="c1">#: its documentation; each was checked on the requests of Claude Code 2.1.358. A CLI that</span>
+<span class="c1">#: does not know one ignores it, so recheck them when the CLI changes.</span>
+<span class="n">NO_CONTEXT_ENV</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_DISABLE_CURRENT_DATE"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span>
+    <span class="s2">"CLAUDE_CODE_DISABLE_CLAUDE_MDS"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">,</span>
+<span class="p">}</span>
+
+
 <span class="c1">#: ``chat``/``complete`` arguments the CLI cannot honour: refused, not dropped.</span>
 <span class="n">UNSUPPORTED_PARAMS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">"temperature"</span><span class="p">,</span>
@@ -712,6 +747,7 @@
     <span class="n">cwd</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">extra_args</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
     <span class="n">effort</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cli_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
     <span class="n">claude</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"claude"</span><span class="p">,</span>
     <span class="n">runner</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">):</span>
@@ -720,7 +756,10 @@
 <span class="sd">    ``model`` is ``"claude-cli/&lt;name&gt;"`` (``haiku``, ``sonnet``, ``opus`` or a full id).</span>
 <span class="sd">    ``effort`` (``low``, ``medium``, ``high``, ``xhigh`` or ``max``) sets the model's</span>
 <span class="sd">    reasoning budget through ``--effort``; any other value raises ``ValueError`` before</span>
-<span class="sd">    the CLI starts. ``claude`` names the CLI to run, as in :func:`claude_cli_login`: give</span>
+<span class="sd">    the CLI starts. ``cli_context=False`` leaves out what the CLI adds to the messages, as</span>
+<span class="sd">    far as it can: not the account's e-mail address (the module's docstring lists what is</span>
+<span class="sd">    added and what stays); ``None`` is the default, ``True``. ``claude`` names the CLI to</span>
+<span class="sd">    run, as in :func:`claude_cli_login`: give</span>
 <span class="sd">    both the same one (and the login check no ``env`` of its own), so that the login</span>
 <span class="sd">    checked is the login used. ``runner`` is the</span>
 <span class="sd">    ``subprocess.run`` seam (default: looked up at call time).</span>
@@ -749,10 +788,15 @@
         <span class="s2">"--disable-slash-commands"</span><span class="p">,</span> <span class="s2">"--setting-sources"</span><span class="p">,</span> <span class="s2">"project"</span><span class="p">,</span>
         <span class="o">*</span><span class="n">effort_args</span><span class="p">,</span> <span class="o">*</span><span class="n">extra_args</span><span class="p">,</span>
     <span class="p">]</span>  <span class="c1"># fmt: skip</span>
-    <span class="k">if</span> <span class="n">system</span><span class="p">:</span>
-        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>
     <span class="c1"># A credential would bill the API, a routing variable send the call elsewhere.</span>
     <span class="n">env</span> <span class="o">=</span> <span class="n">plan_env</span><span class="p">()</span>
+    <span class="n">bare</span> <span class="o">=</span> <span class="n">cli_context</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">cli_context</span>
+    <span class="k">if</span> <span class="n">bare</span><span class="p">:</span>
+        <span class="n">env</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">NO_CONTEXT_ENV</span><span class="p">)</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">arg</span><span class="p">)</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"="</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">arg</span> <span class="ow">in</span> <span class="n">extra_args</span><span class="p">}</span>
+    <span class="n">own_prompt</span> <span class="o">=</span> <span class="n">given</span> <span class="o">&amp;</span> <span class="p">{</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="s2">"--system-prompt-file"</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">system</span> <span class="ow">or</span> <span class="p">(</span><span class="n">bare</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">own_prompt</span><span class="p">):</span>
+        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--system-prompt"</span><span class="p">,</span> <span class="n">system</span><span class="p">]</span>  <span class="c1"># an empty one leaves out the CLI's default</span>
     <span class="c1"># A fresh private folder, not the shared temp dir: with --setting-sources project,</span>
     <span class="c1"># a .claude/settings.json someone planted there would be loaded (#91).</span>
     <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"aix-claude-cli-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">neutral</span><span class="p">:</span>
@@ -1458,7 +1502,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=09f9afa6"></script>
+</div><script src="../../_static/documentation_options.js?v=2948354d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

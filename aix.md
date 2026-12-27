@@ -1,4 +1,4 @@
-> built 2026-12-26 01:03 UTC from 16a9631 (master) · aix 0.0.95. Details: build_info.json
+> built 2026-12-27 12:55 UTC from 06cc456 (master) · aix 0.0.96. Details: build_info.json
 
 # index.html.md
 
@@ -29,7 +29,7 @@ pip install "aix[openai]"     # legacy OpenAI (oa) backend
 pip install "aix[all]"        # all optional backends
 ```
 
-With a Claude subscription and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code/setup) installed, `chat("...", model="claude-cli/haiku")` (or `sonnet`, `opus`) runs the prompt through `claude -p` with no API key. The CLI has no sampling controls, so `temperature`, `max_tokens`, `stream` and the like raise `ValueError`; the cost it reports is `claude_cli_cost(complete(...))`. The call runs without `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and the variables that would route it elsewhere (`ANTHROPIC_BASE_URL`, every `CLAUDE_CODE_USE_*` provider switch, and other endpoint and API-credential variables; `CLAUDE_CODE_OAUTH_TOKEN`, a plan token, is kept), so it stays on the plan (custom headers and `ANTHROPIC_CONFIG_DIR` are dropped too). Not covered: a routing `env` block in a settings file, and an active `ant` profile under `~/.config/anthropic/` (the CLI reads it without any variable); `claude_cli_login()` is the check for those. Agent runs remove the same variables from the environment of the MCP servers they start: a server’s own `env` entry in `mcp_servers` puts back what it needs. `aix.claude_cli.claude_cli_login()` checks, before a first call, that `claude` is signed in to a Claude plan (the claude.ai login or a plan token, with Anthropic as the provider) and raises otherwise; its `plan` is the subscription type when the CLI says it, else `None`.
+With a Claude subscription and the [Claude Code CLI](https://docs.claude.com/en/docs/claude-code/setup) installed, `chat("...", model="claude-cli/haiku")` (or `sonnet`, `opus`) runs the prompt through `claude -p` with no API key. The CLI has no sampling controls, so `temperature`, `max_tokens`, `stream` and the like raise `ValueError`; the cost it reports is `claude_cli_cost(complete(...))`. The CLI adds context of its own to your messages (a default system prompt when you give none, the account’s e-mail address, the machine, the day’s date): `cli_context=False` leaves out most of it, which matters for measurements, but not the e-mail address; the docstring of `aix.claude_cli` lists what goes and what stays. The call runs without `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and the variables that would route it elsewhere (`ANTHROPIC_BASE_URL`, every `CLAUDE_CODE_USE_*` provider switch, and other endpoint and API-credential variables; `CLAUDE_CODE_OAUTH_TOKEN`, a plan token, is kept), so it stays on the plan (custom headers and `ANTHROPIC_CONFIG_DIR` are dropped too). Not covered: a routing `env` block in a settings file, and an active `ant` profile under `~/.config/anthropic/` (the CLI reads it without any variable); `claude_cli_login()` is the check for those. Agent runs remove the same variables from the environment of the MCP servers they start: a server’s own `env` entry in `mcp_servers` puts back what it needs. `aix.claude_cli.claude_cli_login()` checks, before a first call, that `claude` is signed in to a Claude plan (the claude.ai login or a plan token, with Anthropic as the provider) and raises otherwise; its `plan` is the subscription type when the CLI says it, else `None`.
 
 For a run that needs tools, `aix.claude_cli.claude_cli_agent(prompt, model="claude-cli/sonnet", mcp_servers={...})` starts the same CLI as an agent that has only the tools of the MCP servers you pass (no shell, no file access, no web, no connector of the signed-in account unless you list a built-in tool), with limits on turns, spend and time. With `expect_tools=[...]` the tool list the CLI reports is checked before your prompt is sent, which is what you want when the prompt holds text you do not trust. It returns the final text, the tool calls made, the number of turns, the token counts and the reported cost; a run stopped by a limit raises `AgentStopped`, which carries what the run had already done. `settings=` (a settings file passed through `--settings`), `append_system=`, `cwd=` and `on_tool_call=` (called with each tool call as it arrives) fit it to a run you watch (a settings file, or the folder’s own settings, can add hooks, which see the prompt, environment and permissions: they lift the isolation as far as they say; `expect_tools` still catches any tool they add), and the result carries the CLI’s `session_id`. For a run that must outlive its starter, `claude_cli_agent_command(...)` gives the same command and environment to start yourself (stdin and stdout on files, detached), `agent_message(text)` the line to feed it, and `read_agent_stream(file)` what its output says so far, or how it ended.
 
@@ -2515,6 +2515,9 @@ details and provides a clean, consistent API across all models.
   * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
     (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
     to LiteLLM’s `reasoning_effort` for every other model.
+    `cli_context=False` leaves out most of what the Claude Code CLI adds to
+    the messages of a `claude-cli/` model (see [`aix.claude_cli`](_autosummary/aix.claude_cli.html.md#module-aix.claude_cli)); other
+    models ignore it.
 * **Returns:**
   Complete response as string
   If stream=True: Iterator yielding text chunks as they arrive
@@ -2743,6 +2746,9 @@ served the call, and the raw response.
   * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
     (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
     to LiteLLM’s `reasoning_effort` for every other model.
+    `cli_context=False` leaves out most of what the Claude Code CLI adds to
+    the messages of a `claude-cli/` model (see [`aix.claude_cli`](_autosummary/aix.claude_cli.html.md#module-aix.claude_cli)); other
+    models ignore it.
 * **Return type:**
   [`Completion`](_autosummary/aix.html.md#aix.Completion)
 * **Returns:**
@@ -6350,6 +6356,30 @@ keychain read that finds the subscription login. A caller that must stay on the 
 check the login first with [`claude_cli_login()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_login). The call runs in a fresh private
 temporary folder with no tools, MCP servers, slash commands or session persistence.
 
+**The model reads more than your messages.** This is what was seen in the requests of
+Claude Code 2.1.358 with the flags used here, not a guarantee (it changes with the CLI):
+
+- two short lines: that the model is a Claude agent, and a billing line with the version;
+- its default system prompt (about 10,000 characters), unless there is a system message,
+  which replaces it (and only it);
+- the e-mail address of the signed-in account, in a turn before yours;
+- an environment block after your turn: the working folder and whether it is a git
+  repository, the platform, shell and OS version, advice on handling files, the model’s
+  name and knowledge cutoff, and the day’s date;
+- in some requests, a line with the number of tokens left;
+- when you pass a `cwd`: the `CLAUDE.md` files and `.claude/rules` that apply there
+  (parent folders’ too), and what the hooks of its `.claude/settings.json` print.
+
+So the same prompt can be answered differently on another day, machine or account, which
+matters for measurements and for a prompt meant to hold nothing but a prepared text.
+`cli_context=False` (on [`aix.chat()`](_autosummary/aix.html.md#aix.chat), [`aix.complete()`](_autosummary/aix.html.md#aix.complete) and
+[`claude_cli_complete()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_complete)) leaves out the default system prompt, the environment block
+with the date, and the `CLAUDE.md` and rules files. \*\*The rest stays: the two short
+lines, the account’s e-mail address, the tokens line when there is one, and the hooks of
+a\*\* `cwd` **you pass.** No switch that removes the address from a call on the stored
+login was found. Where it must not be there, use an API model. An agent run (below) gets
+the same additions.
+
 A run that needs tools is [`claude_cli_agent()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_agent): the same CLI with a set of tools you
 name (the tools of MCP servers you pass, built-in tools only on request), limits on
 turns, spend and time, and the tool list the run really had, which can be checked
@@ -6373,6 +6403,7 @@ before the prompt is sent:
 | [`PLAN_SAFE_VARS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.PLAN_SAFE_VARS)     | kept.                                                                                                                                                                                                           |
 | [`OFF_PLAN_VARS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.OFF_PLAN_VARS)      | Every variable [`plan_env()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.plan_env) removes by name (it also removes [`OFF_PLAN_PATTERN`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.OFF_PLAN_PATTERN)'s).                               |
 | [`PLAN_AUTH_METHODS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.PLAN_AUTH_METHODS)  | the claude.ai login, and the long-lived plan token (`CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`).                                                                                                      |
+| [`NO_CONTEXT_ENV`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.NO_CONTEXT_ENV)     | the CLI's own switches for the environment block, the day's date and the `CLAUDE.md` files.                                                                                                                     |
 | [`UNSUPPORTED_PARAMS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.UNSUPPORTED_PARAMS) | refused, not dropped.                                                                                                                                                                                           |
 | [`EFFORT_LEVELS`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.EFFORT_LEVELS)      | The values `claude --effort` accepts (the CLI's reasoning-budget levels).                                                                                                                                       |
 | [`HANDSHAKE_PROMPT`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.HANDSHAKE_PROMPT)   | it carries nothing of the caller's, so the tool list can be read from the CLI's `system/init` event before the prompt is sent.                                                                                  |
@@ -6446,6 +6477,16 @@ list can be read from the CLI’s `system/init` event before the prompt is sent.
 
 * **Type:**
   The first message of a checked run
+
+### aix.claude_cli.NO_CONTEXT_ENV *= {'CLAUDE_CODE_DISABLE_CLAUDE_MDS': '1', 'CLAUDE_CODE_DISABLE_CURRENT_DATE': '1', 'CLAUDE_CODE_DISABLE_ENVIRONMENT_INFO': '1'}*
+
+the CLI’s own switches for the
+environment block, the day’s date and the `CLAUDE.md` files. The first two are not in
+its documentation; each was checked on the requests of Claude Code 2.1.358. A CLI that
+does not know one ignores it, so recheck them when the CLI changes.
+
+* **Type:**
+  What `cli_context=False` sets in the `claude` child
 
 ### aix.claude_cli.OFF_PLAN_PATTERN *= re.compile('CLAUDE_CODE_USE_\\\\w+|ANTHROPIC_(?:\\\\w+_)?(?:BASE_URL|API_KEY|AUTH_TOKEN)')*
 
@@ -6627,14 +6668,17 @@ given, it is looked up on this process’s `PATH`, as the agent run does.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, claude='claude', runner=None)
+### aix.claude_cli.claude_cli_complete(messages, `*`, model, timeout=600, cwd=None, extra_args=(), effort=None, cli_context=True, claude='claude', runner=None)
 
 Run `messages` through `claude -p` and return an [`aix.chat.Completion`](_autosummary/aix.html.md#aix.Completion).
 
 `model` is `"claude-cli/<name>"` (`haiku`, `sonnet`, `opus` or a full id).
 `effort` (`low`, `medium`, `high`, `xhigh` or `max`) sets the model’s
 reasoning budget through `--effort`; any other value raises `ValueError` before
-the CLI starts. `claude` names the CLI to run, as in [`claude_cli_login()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_login): give
+the CLI starts. `cli_context=False` leaves out what the CLI adds to the messages, as
+far as it can: not the account’s e-mail address (the module’s docstring lists what is
+added and what stays); `None` is the default, `True`. `claude` names the CLI to
+run, as in [`claude_cli_login()`](_autosummary/aix.claude_cli.html.md#aix.claude_cli.claude_cli_login): give
 both the same one (and the login check no `env` of its own), so that the login
 checked is the login used. `runner` is the
 `subprocess.run` seam (default: looked up at call time).
@@ -9211,18 +9255,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-26 01:03 UTC** from commit 16a9631 on branch master, for **aix 0.0.95** (from pyproject.toml).
+This documentation was built on **2026-12-27 12:55 UTC** from commit 06cc456 on branch master, for **aix 0.0.96** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.95) is behind the latest release on PyPI (0.0.96): `pip install aix` gives newer code than these docs describe.
+- The documented version (0.0.96) is behind the latest release on PyPI (0.0.97): `pip install aix` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 16a96316b0829f387e59b7affc90545bee7d6e7f |
+| Commit              | 06cc45620adc76733e0eb2f0eb4e568f50f333ed |
 | Branch              | master                                   |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -9233,9 +9277,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/aix                                                                    |
-| Run          | 51874561586                                                                   |
+| Run          | 52111458171                                                                   |
 | Ref          | refs/heads/master                                                             |
-| Event commit | 16a96316b0829f387e59b7affc90545bee7d6e7f (in the history of the built commit) |
+| Event commit | 06cc45620adc76733e0eb2f0eb4e568f50f333ed (in the history of the built commit) |
 
 ## Tools
 
@@ -9260,13 +9304,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.96, newer than the documented version (0.0.95).
+Latest release: 0.0.97, newer than the documented version (0.0.96).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/aix && cd aix
-git checkout 16a96316b0829f387e59b7affc90545bee7d6e7f
+git checkout 06cc45620adc76733e0eb2f0eb4e568f50f333ed
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

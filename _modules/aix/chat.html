@@ -714,9 +714,10 @@
     <span class="n">model</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="n">model</span> <span class="ow">or</span> <span class="n">_get_config</span><span class="p">()</span><span class="o">.</span><span class="n">chat</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">is_claude_cli_model</span><span class="p">(</span><span class="n">model</span><span class="p">):</span>
         <span class="k">return</span> <span class="kc">None</span>
-    <span class="n">effort</span> <span class="o">=</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># the one extra keyword the CLI honours</span>
+    <span class="c1"># the extra keywords the CLI honours</span>
+    <span class="n">honoured</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">params</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"effort"</span><span class="p">,</span> <span class="s2">"cli_context"</span><span class="p">)}</span>
     <span class="n">refuse_unsupported</span><span class="p">(</span><span class="o">**</span><span class="n">params</span><span class="p">)</span>
-    <span class="k">return</span> <span class="n">claude_cli_complete</span><span class="p">(</span><span class="n">_normalize_prompt</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">claude_cli_complete</span><span class="p">(</span><span class="n">_normalize_prompt</span><span class="p">(</span><span class="n">prompt</span><span class="p">),</span> <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span> <span class="o">**</span><span class="n">honoured</span><span class="p">)</span>
 
 
 <span class="n">_OUTPUT_CAP_KEYS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="s2">"max_completion_tokens"</span><span class="p">)</span>
@@ -822,7 +823,8 @@
 <span class="sd">    ``reasoning_effort``, so here it becomes that. The value is passed as given: which</span>
 <span class="sd">    levels a provider accepts (``minimal``, ``low``, ``medium``, ``high``, ...) is its</span>
 <span class="sd">    to say, and it refuses the rest. ``reasoning_effort`` keeps working; giving both</span>
-<span class="sd">    raises ``ValueError``.</span>
+<span class="sd">    raises ``ValueError``. ``cli_context`` is for ``claude-cli/`` models alone and is left</span>
+<span class="sd">    out: an API model is sent the messages as they are.</span>
 
 <span class="sd">    &gt;&gt;&gt; _provider_kwargs({"effort": "low", "top_p": 0.5})</span>
 <span class="sd">    {'top_p': 0.5, 'reasoning_effort': 'low'}</span>
@@ -833,9 +835,9 @@
 <span class="sd">        ...</span>
 <span class="sd">    ValueError: Pass the effort once: `effort=` or `reasoning_effort=`, not both.</span>
 <span class="sd">    """</span>
-    <span class="k">if</span> <span class="s2">"effort"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">kwargs</span>
-    <span class="n">rest</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="n">rest</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"cli_context"</span><span class="p">}</span>
+    <span class="k">if</span> <span class="s2">"effort"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">rest</span>
     <span class="n">effort</span> <span class="o">=</span> <span class="n">rest</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"effort"</span><span class="p">)</span>
     <span class="k">if</span> <span class="s2">"reasoning_effort"</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
@@ -967,6 +969,9 @@
 <span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``</span>
 <span class="sd">            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed</span>
 <span class="sd">            to LiteLLM's ``reasoning_effort`` for every other model.</span>
+<span class="sd">            ``cli_context=False`` leaves out most of what the Claude Code CLI adds to</span>
+<span class="sd">            the messages of a ``claude-cli/`` model (see :mod:`aix.claude_cli`); other</span>
+<span class="sd">            models ignore it.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        If stream=False: Complete response as string</span>
@@ -1126,6 +1131,9 @@
 <span class="sd">        **kwargs: Additional provider-specific parameters passed to LiteLLM. ``effort``</span>
 <span class="sd">            (the reasoning budget: ``claude-cli/`` models send ``--effort``) is renamed</span>
 <span class="sd">            to LiteLLM's ``reasoning_effort`` for every other model.</span>
+<span class="sd">            ``cli_context=False`` leaves out most of what the Claude Code CLI adds to</span>
+<span class="sd">            the messages of a ``claude-cli/`` model (see :mod:`aix.claude_cli`); other</span>
+<span class="sd">            models ignore it.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        A :class:`Completion`.</span>
@@ -1469,7 +1477,7 @@
       
     </aside>
   </div>
-</div><script src="../../_static/documentation_options.js?v=09f9afa6"></script>
+</div><script src="../../_static/documentation_options.js?v=2948354d"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1639,6 +1639,9 @@ details and provides a clean, consistent API across all models.
   * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
     (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
     to LiteLLM’s `reasoning_effort` for every other model.
+    `cli_context=False` leaves out most of what the Claude Code CLI adds to
+    the messages of a `claude-cli/` model (see [`aix.claude_cli`](aix.claude_cli.html.md#module-aix.claude_cli)); other
+    models ignore it.
 * **Returns:**
   Complete response as string
   If stream=True: Iterator yielding text chunks as they arrive
@@ -1867,6 +1870,9 @@ served the call, and the raw response.
   * **\*\*kwargs** – Additional provider-specific parameters passed to LiteLLM. `effort`
     (the reasoning budget: `claude-cli/` models send `--effort`) is renamed
     to LiteLLM’s `reasoning_effort` for every other model.
+    `cli_context=False` leaves out most of what the Claude Code CLI adds to
+    the messages of a `claude-cli/` model (see [`aix.claude_cli`](aix.claude_cli.html.md#module-aix.claude_cli)); other
+    models ignore it.
 * **Return type:**
   [`Completion`](#aix.Completion)
 * **Returns:**
